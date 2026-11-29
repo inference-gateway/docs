@@ -72,6 +72,7 @@ Every `gen_ai_*` and `inference_gateway_*` series carries a `source` label: `gat
 | Metric                                                | Type      | Description                                                             |
 | ----------------------------------------------------- | --------- | ----------------------------------------------------------------------- |
 | `gen_ai_client_token_usage`                           | Histogram | Token usage. `gen_ai_token_type` is `input` or `output`                 |
+| `inference_gateway_cost_usd_total`                    | Counter   | Estimated cost in USD. `gen_ai_token_type` is `input` or `output`       |
 | `gen_ai_server_request_duration_seconds`              | Histogram | End-to-end request duration in seconds. `error_type` set only on errors |
 | `gen_ai_execute_tool_duration_seconds`                | Histogram | Tool execution duration in seconds (fed via the push endpoint)          |
 | `gen_ai_client_operation_duration_seconds`            | Histogram | Client-side operation duration (push-only)                              |
@@ -83,21 +84,23 @@ Every `gen_ai_*` and `inference_gateway_*` series carries a `source` label: `gat
 
 `inference_gateway_tool_calls_total` counts tool calls from both surfaces that run MCP tools: the agent loop behind `/v1/chat/completions`, and a `tools/call` on [`POST /mcp`](/mcp/#gateway-as-an-mcp-server). Calls over `/mcp` carry `source=gateway`, `gen_ai_tool_type=mcp` and the namespaced <code v-pre>mcp_&lt;alias&gt;_&lt;tool&gt;</code> name, with an empty provider and model - no model is involved in that path. Only names that resolve to an advertised, allowed tool are counted, so a client cannot inflate label cardinality with arbitrary strings. Each call also opens an `execute_tool <name>` span.
 
+`inference_gateway_cost_usd_total` prices the token usage of each `/v1/chat/completions` response at the model's per-token USD rates from the bundled [models.dev](https://models.dev) table. It carries the same labels as `gen_ai_client_token_usage`, split by `gen_ai_token_type`. Cached prompt tokens are priced at the cache-read rate when the table publishes one. Unknown, local, subscription-gated and non-USD models record nothing, and so do responses without usage. Treat the value as an estimate - it can differ from the provider invoice in either direction. The bundled table can lag behind provider price changes, and the estimate ignores prompt-cache writes as well as long-context, batch and priority price tiers.
+
 ### Labels
 
-| Label                   | Applies to                           | Description                                                                                                                  |
-| ----------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `gen_ai_provider_name`  | `gen_ai_*`, `inference_gateway_*`    | LLM provider (openai, anthropic, etc.)                                                                                       |
-| `gen_ai_request_model`  | `gen_ai_*`, `inference_gateway_*`    | Model name (gpt-4o, claude-sonnet-4, etc.)                                                                                   |
-| `gen_ai_operation_name` | `gen_ai_*`, `inference_gateway_*`    | Operation (e.g. `chat`)                                                                                                      |
-| `gen_ai_token_type`     | `gen_ai_client_token_usage`          | `input` or `output`                                                                                                          |
-| `gen_ai_tool_type`      | `inference_gateway_tool_calls_total` | Tool type: `mcp` or `standard_tool_use` for gateway-observed calls, client-supplied (e.g. `a2a`, `function`) for pushed ones |
-| `gen_ai_tool_name`      | `inference_gateway_tool_calls_total` | Fully qualified tool identifier                                                                                              |
-| `error_type`            | Duration histograms                  | HTTP status string, present only on errors                                                                                   |
-| `source`                | `gen_ai_*`, `inference_gateway_*`    | `gateway` for gateway-observed, client-supplied for pushed                                                                   |
-| `alias`                 | `a2a_*`                              | Configured agent alias the call was relayed to                                                                               |
-| `method`                | `a2a_*`                              | A2A JSON-RPC method (e.g. `message/send`)                                                                                    |
-| `status`                | `a2a_requests_total`                 | `ok`, or the JSON-RPC error code returned to the client                                                                      |
+| Label                   | Applies to                                                      | Description                                                                                                                  |
+| ----------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `gen_ai_provider_name`  | `gen_ai_*`, `inference_gateway_*`                               | LLM provider (openai, anthropic, etc.)                                                                                       |
+| `gen_ai_request_model`  | `gen_ai_*`, `inference_gateway_*`                               | Model name (gpt-4o, claude-sonnet-4, etc.)                                                                                   |
+| `gen_ai_operation_name` | `gen_ai_*`, `inference_gateway_*`                               | Operation (e.g. `chat`)                                                                                                      |
+| `gen_ai_token_type`     | `gen_ai_client_token_usage`, `inference_gateway_cost_usd_total` | `input` or `output`                                                                                                          |
+| `gen_ai_tool_type`      | `inference_gateway_tool_calls_total`                            | Tool type: `mcp` or `standard_tool_use` for gateway-observed calls, client-supplied (e.g. `a2a`, `function`) for pushed ones |
+| `gen_ai_tool_name`      | `inference_gateway_tool_calls_total`                            | Fully qualified tool identifier                                                                                              |
+| `error_type`            | Duration histograms                                             | HTTP status string, present only on errors                                                                                   |
+| `source`                | `gen_ai_*`, `inference_gateway_*`                               | `gateway` for gateway-observed, client-supplied for pushed                                                                   |
+| `alias`                 | `a2a_*`                                                         | Configured agent alias the call was relayed to                                                                               |
+| `method`                | `a2a_*`                                                         | A2A JSON-RPC method (e.g. `message/send`)                                                                                    |
+| `status`                | `a2a_requests_total`                                            | `ok`, or the JSON-RPC error code returned to the client                                                                      |
 
 ### Histogram bucket boundaries
 
@@ -142,6 +145,9 @@ sum by (gen_ai_tool_name) (rate(gen_ai_execute_tool_duration_seconds_count{error
 
 # Tokens per minute by model and source
 sum by (gen_ai_request_model, source) (rate(gen_ai_client_token_usage_sum[1m])) * 60
+
+# Estimated spend per model over the last 24 hours (USD)
+sum(increase(inference_gateway_cost_usd_total[24h])) by (gen_ai_request_model)
 ```
 
 ## Prometheus Scrape Configuration
