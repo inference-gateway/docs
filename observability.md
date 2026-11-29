@@ -98,9 +98,25 @@ Every `gen_ai_*` and `inference_gateway_*` series carries a `source` label: `gat
 | `gen_ai_tool_name`      | `inference_gateway_tool_calls_total`                            | Fully qualified tool identifier                                                                                              |
 | `error_type`            | Duration histograms                                             | HTTP status string, present only on errors                                                                                   |
 | `source`                | `gen_ai_*`, `inference_gateway_*`                               | `gateway` for gateway-observed, client-supplied for pushed                                                                   |
+| `team`                  | `gen_ai_*`, `inference_gateway_*`                               | Token claim named by `TELEMETRY_TEAM_FROM_CLAIM` for gateway-observed, client-supplied for pushed (see below)                |
 | `alias`                 | `a2a_*`                                                         | Configured agent alias the call was relayed to                                                                               |
 | `method`                | `a2a_*`                                                         | A2A JSON-RPC method (e.g. `message/send`)                                                                                    |
 | `status`                | `a2a_requests_total`                                            | `ok`, or the JSON-RPC error code returned to the client                                                                      |
+
+#### Where `team` comes from
+
+Gateway-recorded series (`gen_ai_client_token_usage`, `gen_ai_server_request_duration_seconds`, `inference_gateway_tool_calls_total` and `inference_gateway_cost_usd_total`) take `team` from the caller's verified bearer token. `TELEMETRY_TEAM_FROM_CLAIM` names the claim to read, so one gateway serves many teams and each request is labelled with its own.
+
+With `TELEMETRY_TEAM_FROM_CLAIM=team` and an identity provider that puts `"team": "platform"` into Alice's token and `"team": "data"` into Bob's, their requests land under `team="platform"` and `team="data"`.
+
+It requires `AUTH_ENABLED=true`. The request records `team="unknown"` when:
+
+- `TELEMETRY_TEAM_FROM_CLAIM` is unset
+- auth is off
+- the token lacks the claim
+- the claim is not a string, such as a `groups` array
+
+Pushed metrics keep taking the client-supplied `team` attribute. Pointing the setting at a high-cardinality claim such as `sub` creates one series per caller. See [Keycloak: map a team claim](/authentication/#map-a-team-claim-for-metrics) for an identity provider setup.
 
 ### Histogram bucket boundaries
 
@@ -148,6 +164,9 @@ sum by (gen_ai_request_model, source) (rate(gen_ai_client_token_usage_sum[1m])) 
 
 # Estimated spend per model over the last 24 hours (USD)
 sum(increase(inference_gateway_cost_usd_total[24h])) by (gen_ai_request_model)
+
+# Estimated spend per team in the last 24 hours (USD) - needs TELEMETRY_TEAM_FROM_CLAIM
+sum(increase(inference_gateway_cost_usd_total[24h])) by (team)
 ```
 
 ## Prometheus Scrape Configuration

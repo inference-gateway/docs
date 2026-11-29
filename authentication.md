@@ -211,6 +211,15 @@ If you're setting up Keycloak manually, follow these steps:
    - Go to the "Credentials" tab of your client
    - Copy the "Client Secret" - the caller needs it to request tokens. The gateway does not
 
+#### Map a team claim for metrics
+
+To label metrics per team, put a `team` string claim into access tokens and set `TELEMETRY_TEAM_FROM_CLAIM=team` on the gateway (see [Where `team` comes from](/observability/#where-team-comes-from)). Add one of these mappers under "Client scopes" → `inference-gateway-client-dedicated` → "Add mapper" → "By configuration":
+
+- **Hardcoded claim** - one team per client, for service accounts. Token Claim Name: `team`, Claim value: `platform`, Claim JSON Type: `String`
+- **User Attribute** - one team per user. Declare a `team` attribute under "Realm settings" → "User profile", set it on each user, then map User Attribute `team` to Token Claim Name `team` with Claim JSON Type `String`
+
+Set Add to access token: ON and Add to ID token: OFF on either. A **Group Membership** mapper emits a `groups` array, which the gateway does not read - its requests record `team="unknown"`.
+
 ### Configure Inference Gateway
 
 Update your Inference Gateway configuration to enable authentication:
