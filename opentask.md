@@ -19,7 +19,7 @@ Download the `browser-extension.zip` from the [latest release](https://github.co
 
 ### Firefox (`opentask-firefox.xpi`)
 
-Releases from **v1.19.0** also attach the Firefox build as **`opentask-firefox.xpi`**, with an `opentask-firefox.xpi.sha256` beside it, so a setup script can force-install it through the `ExtensionSettings` enterprise policy - which is how an [agent's computer](/desktop/#agent-computers) gets it unattended.
+Releases from **v1.19.0** also attach the Firefox build as **`opentask-firefox.xpi`**, with an `opentask-firefox.xpi.sha256` beside it, so a setup script can force-install it through the `ExtensionSettings` enterprise policy. The [computer image](/cli/#the-browser-on-a-computer) does not need it - it ships Chromium with the Chrome build preloaded.
 
 **The XPI is unsigned.** Release Firefox refuses to install it at all. Use **Firefox ESR, Developer Edition or Nightly** and turn signature enforcement off through the `Preferences` policy:
 
@@ -131,7 +131,7 @@ On an [agent's computer](/desktop/#agent-computers) nobody is there to open the 
 }
 ```
 
-Chrome reads the same three keys from `3rdparty.extensions` under its managed-policies directory.
+Chrome and Chromium read the same three keys from `3rdparty.extensions` under their managed-policies directory. That is how [the computer image](/cli/#the-browser-on-a-computer) pairs its Chromium - its entrypoint writes `/etc/chromium/policies/managed/opentask.json` with a fresh token at every boot.
 
 - Each setting is resolved **locally first, then from policy**, so a value you saved in the options page wins and a blank one falls through to the policy. A missing managed area reads as unset.
 - A browser configured **by policy dials the daemon on its own**, side panel or not, and the redial alarm keeps it connected. A browser configured locally behaves as before: Chrome and Edge wait for **Connect**, Firefox and Safari dial as soon as the token is saved.
