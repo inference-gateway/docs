@@ -508,7 +508,7 @@ The operator ships no VPN-specific keys of its own, these maps are the only sour
 
 #### Boot a computer with user-data
 
-A computer-use pod needs software its image does not ship, a browser being the usual one. Clouds solve that with cloud-init user-data, and so does KubeVirt, so `spec.userData.secretRef` gives the Sandbox runtime the same contract: a user-data script the pod runs **as root when it boots, before the daemon starts**.
+A computer-use pod often needs software its image does not ship, such as an image editor. Clouds solve that with cloud-init user-data, and so does KubeVirt, so `spec.userData.secretRef` gives the Sandbox runtime the same contract: a user-data script the pod runs **as root when it boots, before the daemon starts**.
 
 ```yaml
 spec:

@@ -1563,7 +1563,7 @@ The servers are read when a session's Orchestrator is **created**, so an edit re
 
 #### Software the image does not ship (`user_data`)
 
-A computer-use workspace usually needs software its `image` does not carry, a browser being the usual one. Rather than a custom image per client, a `kind: kubernetes` workspace takes `user_data`: a [cloud-init](https://cloudinit.readthedocs.io/) user-data script the pod runs **as root when it boots, before the daemon starts**, the way a cloud VM runs it.
+A computer-use workspace usually needs software its `image` does not carry, such as an image editor or a design tool. Rather than a custom image per client, a `kind: kubernetes` workspace takes `user_data`: a [cloud-init](https://cloudinit.readthedocs.io/) user-data script the pod runs **as root when it boots, before the daemon starts**, the way a cloud VM runs it.
 
 ```yaml
 # ~/.infer/daemon.yaml
@@ -1580,7 +1580,7 @@ workspaces:
 ```
 
 - The script **must start with `#!`** - a `#cloud-config` document is not supported yet, and a script without the shebang fails at startup.
-- An application the script copies into `/etc/xdg/autostart` **opens at boot**, which is how a workspace gets a browser on the screen without the agent launching one.
+- **Nothing opens at boot.** An installed application with a desktop entry shows in the app grid, and the agent opens it when it needs it.
 - Its output goes to **`/var/log/cloud-init-output.log`** in the pod, so a failed install is read there rather than from the daemon log.
 - The script **never lands in the Orchestrator**. It goes into the session's Secret under the key **`userdata`** - the key KubeVirt's `cloudInitNoCloud` volume reads - and the Orchestrator only points at it through [`spec.userData.secretRef`](/operator/#boot-a-computer-with-user-data). Like an instance's user-data it is fixed for the session's lifetime.
 - `user_data` is Kubernetes-only, and setting it on any other kind fails at startup along with `mode`, `gateway_env`, `secrets` and `mcp_servers`.
@@ -1753,7 +1753,7 @@ Approvals have one contract on every transport. The daemon sends CUSTOM `approva
 
 ### Browser use through the daemon
 
-There is one real browser, so only the daemon binds the extension port. `browser_command` lines from the session workers are routed to the extension connection and each `browser_result` goes back to its worker by `id`. Commands from every source - session workers, the desktop app and `browser` clients - are serialized rather than interleaved on the same tab, and a command a client posts on the socket is answered only on that connection. Every non-extension client is told the state of that connection by the [`browser_extension_status`](/opentask/#browser-extension-status) frame - on connect, and on each attach or detach. With no extension connected, browser tools fail with `no browser extension connected on port <port>`. A command the extension does not finish in time fails with `timed out waiting for the browser extension to <action>`. The command and result shapes are documented in the [OpenTask bridge protocol](/opentask/#browser-commands-daemon-extension).
+There is one real browser, so only the daemon binds the extension port. `browser_command` lines from the session workers are routed to the extension connection and each `browser_result` goes back to its worker by `id`. Commands from every source - session workers, the desktop app and `browser` clients - are serialized rather than interleaved on the same tab, and a command a client posts on the socket is answered only on that connection. Every non-extension client is told the state of that connection by the [`browser_extension_status`](/opentask/#browser-extension-status) frame - on connect, and on each attach or detach. With no extension connected, browser tools fail with `no browser extension connected on port <port>`. On [the computer image](#the-browser-on-a-computer) the extension backend is **on by default**: the entrypoint pairs the image's Chromium with the daemon at every boot through `INFER_BROWSER_USE_EXTENSION_TOKEN` and `INFER_BROWSER_USE_EXTENSION_PORT` (`52790`), so nothing has to be configured. A command the extension does not finish in time fails with `timed out waiting for the browser extension to <action>`. The command and result shapes are documented in the [OpenTask bridge protocol](/opentask/#browser-commands-daemon-extension).
 
 ### Hosting an A2A server
 
@@ -2371,15 +2371,43 @@ GUI automation and visual understanding capabilities for interacting with applic
 
 ### The computer image
 
-`ghcr.io/inference-gateway/computer` is the published desktop a computer-use [workspace](#workspace-kinds) runs, released with the CLI under the same tags (`latest` and `<version>`). It is a minimal **Ubuntu 26.04** desktop:
+`ghcr.io/inference-gateway/computer` is the published desktop a computer-use [workspace](#workspace-kinds) runs, released with the CLI under the same tags (`latest` and `<version>`). It is a **Debian 13** desktop:
 
-- `infer daemon` runs on a headless GNOME Shell session (Wayland, 1280x800) in Ubuntu mode, with the dock, the Yaru theme, Files, Terminal and Text Editor.
-- The session runs under a **UTF-8 locale** (`LANG=C.UTF-8`), so the session D-Bus and every app it activates - gnome-terminal and the other GTK apps - render non-ASCII text instead of mangling it the way the POSIX locale does.
-- `DISPLAY=:0` is set alongside `WAYLAND_DISPLAY=wayland-0`, so X11-only applications reach Xwayland from the agent's Bash tool without exporting a display first.
-- **No browser ships with it.** Clients install what the agent needs with [`user_data`](#software-the-image-does-not-ship-user-data) instead of building an image of their own.
+- `infer daemon` runs on a headless GNOME Shell session (Wayland, 1280x800) with the **stock GNOME 48** look in its dark scheme and one fixed workspace, set in Geist Sans and Geist Mono, with Files, Text Editor and Ptyxis. There is no dock extension - the favourites sit in the image's own dock at the bottom of the screen.
+- The terminal is **Ptyxis** at 80% opacity, following the colour scheme. It opens **zsh with Powerlevel10k** on one line, showing each command's exit code and run time, in Geist Mono patched by Nerd Fonts for its icons. zsh is the `infer` user's login shell - the agent's Bash tool still runs bash. `tmux` is there too, so an agent can run interactive programs such as `infer chat` from its Bash tool.
+- The session runs under a **UTF-8 locale** (`LANG=C.UTF-8`), so the session D-Bus and every app it activates render non-ASCII text instead of mangling it the way the POSIX locale does.
+- **Chromium is the browser**, first in the dock, with the [opentask](/opentask/) extension loaded and [paired to the daemon](#the-browser-on-a-computer) at every boot.
+- `ffmpeg` and `ffprobe` are on the image, so an agent inspects, cuts and encodes audio and video without installing anything.
 - Closing an application leaves the agent on the desktop, not on a black screen.
 
-The entrypoint is the container's stand-in for cloud-init: started as root it runs the seed script, then drops to the `infer` user and starts the desktop.
+The entrypoint is the container's stand-in for cloud-init: started as root it runs the seed script, pairs the browser, then drops to the `infer` user and starts the desktop. A stand-in `org.freedesktop.login1` answers the shell, as a pod runs no systemd. To look at the image without the desktop app, `task test:computer:os` in the CLI repository boots it with VNC.
+
+**The top bar shows the computer's resources**: CPU, memory, disk, network and GPU meters, amber from 85% and red from 95%. Behind them each resource has its facts and a sparkline of the last three minutes, sampled every 5 seconds, so a spike shows where it happened. CPU, memory and disk I/O are the **container's own**, read from its cgroup, not the node's. The GPU line counts the frames the desktop draws and the Vulkan line names the device in use. The same small shell extension puts the shell in unsafe mode, which is what lets the daemon take screenshots and place windows.
+
+**A Control Center at the far right** takes the place of GNOME's quick settings: the computer's uptime, a screenshot, a new wallpaper, the resources, the desktop's log, **About this computer**, and **Restart**, which stops the daemon so the container restarts.
+
+**The computer shows the agent driving on its own screen**, as the desktop app's overlay does: a breathing indigo border along the edges, a dot gliding from the pointer to each target, a ripple on a click and the keys it types above the dock. A person [taking the screen over](#the-screen-view) clears them, and the border fades once the agent rests. The cues are drawn by the shell, so they show in the agent's own screenshots too.
+
+**Every boot fetches a random photo from [Lorem Picsum](https://picsum.photos)** as the wallpaper - Unsplash photos, under the Unsplash License - and credits its author in the bottom corner. An offline computer keeps Debian's default wallpaper, and the Control Center fetches a new photo on demand.
+
+**The seeded [sandbox](#file-sandbox) lets the apps an agent opens write its home directory.** `/home/infer` is in the image's `sandbox.yaml` next to `/tmp`, as Chromium's profile needs - the computer is the agent's own.
+
+#### The browser on a computer
+
+At every boot the entrypoint mints a bridge token, writes it into **Chromium's managed policy** for the opentask extension and hands it to the daemon as `INFER_BROWSER_USE_EXTENSION_TOKEN`, with `INFER_BROWSER_USE_ENABLED=true` and `INFER_BROWSER_USE_BACKEND=extension`. The pairing listens on port **52790**, since a pod's daemon has its own [binding](#starting-the-daemon) on 52789. So the [browser tools](#browser-use-through-the-daemon) work out of the box through the same Chromium the agent sees on its screen, and the extension connects without a click.
+
+A workspace that wants its own pairing sets either variable in its `env`, and the policy follows:
+
+| Variable                            | Default on a computer   |
+| ----------------------------------- | ----------------------- |
+| `INFER_BROWSER_USE_EXTENSION_TOKEN` | A fresh token each boot |
+| `INFER_BROWSER_USE_EXTENSION_PORT`  | `52790`                 |
+
+**Chromium keeps its sandbox where the pod allows unprivileged namespaces**, as a pod in a user namespace does. Where they are denied, as under a plain `docker run`, the entrypoint says so on the console and starts Chromium without it.
+
+#### Installing more apps
+
+A workspace installs what else its agents need with [`user_data`](#software-the-image-does-not-ship-user-data). Nothing opens at boot - an app with a desktop entry shows in the app grid:
 
 ```yaml
 # ~/.infer/daemon.yaml
@@ -2395,16 +2423,15 @@ workspaces:
       set -e
       apt-get update
       apt-get install -y --no-install-recommends gimp
-      cp /usr/share/applications/gimp.desktop /etc/xdg/autostart/
 ```
 
-Copying a `.desktop` file into `/etc/xdg/autostart` is what opens that application when the computer boots. The image is published from `infer` **v0.251.0**.
+Without `user_data` the pod boots straight to the desktop. The image is published from `infer` **v0.251.0**, and it is the Debian 13 desktop with Chromium from the first release after **v0.268.0** - the Ubuntu image before it shipped no browser.
 
 #### GPU acceleration on a computer
 
 **Vulkan is on the image** from `infer` **v0.256.0**: `libvulkan1`, `mesa-vulkan-drivers` and `vulkan-tools`. An app on a computer uses the host's GPU when the pod has one and renders on the CPU when it does not, with nothing installed through `user_data` first. `vulkaninfo --summary` on the computer reports which device an app gets.
 
-On **arm64** the Venus driver is built with a downstream change for the 16 KiB memory pages of an Apple silicon host, where the driver Ubuntu ships fails. amd64 keeps Ubuntu's driver.
+On **arm64** the Venus driver is built with a downstream change for the 16 KiB memory pages of an Apple silicon host, where the driver Debian ships fails. amd64 keeps Debian's driver.
 
 **The image does not give a pod a GPU by itself.** Whatever runs the pod has to hand it the device - for the operator that is `resources.limits` on the [`Orchestrator`](/operator/#orchestrator), alongside the device plugin for your hardware. The desktop app's [local cluster](/desktop/#compute) does not pass a device through yet.
 

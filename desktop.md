@@ -306,7 +306,7 @@ Every cluster row shows its name, its `context / namespace` and how many session
 
 Every step is repeatable, so **a second click repairs or refreshes the same cluster** rather than building a second one. It does refuse to start when an `ubuntu-desktop` workspace already points at **another** cluster - that entry is yours, so nothing is touched and the notice asks you to delete it first.
 
-**Its computers come with a browser the agent can drive.** The `ubuntu-desktop` workspace is registered with a default **User data** script, editable under [**Settings -> Workspaces**](#workspaces), which installs **Firefox ESR** with the [opentask extension](/opentask/), generates a bridge token and writes it both into the Firefox enterprise policy and into the computer's own `browser_use.yaml` (port 52790), then autostarts Firefox. The extension [attaches to the pod's daemon on its own](/opentask/#configuring-the-bridge-by-enterprise-policy), so an agent on a computer uses the cheaper `browser_*` tools rather than clicking pixel by pixel. Replace the script to install Chrome, or anything else, instead.
+**Its computers come with a browser the agent can drive.** The [computer image](/cli/#the-browser-on-a-computer) ships **Chromium** with the [opentask extension](/opentask/) and pairs it with the pod's daemon at every boot (port 52790), so the extension [attaches on its own](/opentask/#configuring-the-bridge-by-enterprise-policy) and an agent on a computer uses the cheaper `browser_*` tools rather than clicking pixel by pixel. The `ubuntu-desktop` workspace's default **User data** script, editable under [**Settings -> Workspaces**](#workspaces), still installs Firefox ESR with a bridge token of its own, which the image's pairing overrides - clear that script, or replace it with the apps your agents need.
 
 **Its agents use the computer and edit files without asking.** The provisioned workspace comes up with [**Computer use**, **Browser use** and **Recording**](#what-a-workspace-computer-can-do) all on - `INFER_COMPUTER_USE_ENABLED`, `INFER_COMPUTER_USE_APPROVAL: never`, the recording variables - and the write and edit approvals off, because every session runs in a pod of its own and not on your machine.
 
@@ -399,7 +399,7 @@ The daemon only reads `daemon.yaml` when it starts, so saving or deleting shows 
 | **User data**           | `user_data`       | A script the pod runs as root when it boots, to install what the agent needs. Must start with `#!`                                              |
 | **Volumes**             | `volumes`         | [Existing claims, or folders of this computer on the local cluster](#volumes-the-computers-share), mounted into every computer of the workspace |
 | **Computer use**        | `env`             | [Lets an agent drive this workspace's computers](#what-a-workspace-computer-can-do) without asking                                              |
-| **Browser use**         | `user_data`       | [Installs Firefox with the opentask extension](#what-a-workspace-computer-can-do) on each computer                                              |
+| **Browser use**         | `user_data`       | [Adds a browser boot script](#what-a-workspace-computer-can-do) - not needed on the computer image, which ships Chromium paired to the daemon   |
 | **Recording**           | `env`             | [Gives the computers the `RecordStart` and `RecordStop` tools](#what-a-workspace-computer-can-do)                                               |
 
 **Provider keys are names, not values.** The value of each name is taken from what you saved under [API Keys](#api-keys) and sent to the gateway, never into the agent's pod, so nothing the agent runs can read a provider key into its context. Clearing a field removes its key from the entry, and an edit keeps the keys the form does not know (`mode`, `protocol`) along with every other entry of the file. A workspace put on a cluster loses the keys a cluster owns from its own entry, so the two can never disagree.
@@ -457,7 +457,7 @@ Four switches in the form decide what the workspace's computers can do. Each one
 
 **Approval is off on purpose.** Every session runs in a pod of its own, not on your machine, which is why computer use and recording there need no click of yours - the same reason the [provisioned local cluster](#compute) ships that way.
 
-**Browser use needs an Ubuntu or Debian image.** The script it writes installs Firefox with `apt-get`, so on an image built on anything else replace the script in **User data** with your distribution's own, or install Chrome instead.
+**Leave Browser use off on the computer image.** [`ghcr.io/inference-gateway/computer`](/cli/#the-computer-image) ships Chromium with the opentask extension and pairs it with the pod's daemon at every boot, so the `browser_*` tools work without the switch. The switch's script installs a second browser with a bridge token of its own, which the image's pairing overrides, so that browser never connects. The switch is only for an image of your own that ships no browser.
 
 A workspace saved **before these switches existed** keeps running exactly as it was, with none of the variables. Tick what it should have and save, and the computers created **after** that - a new chat, or one you move there - come up with it. A machine already running keeps the tools it started with.
 
@@ -498,7 +498,7 @@ workspaces:
       #!/bin/sh
       set -e
       apt-get update
-      apt-get install -y --no-install-recommends firefox-esr
+      apt-get install -y --no-install-recommends gimp
 ```
 
 Point an agent's [**Computer**](#agent-computers) at `ubuntu-desktop` and its chats get a desktop pod each. [`examples/computer-use`](https://github.com/inference-gateway/desktop/tree/main/examples/computer-use) is a runnable cluster with workspaces like this one already set up.
@@ -635,11 +635,11 @@ workspace: ubuntu-desktop
 
 An agent's credentials come from the computer it runs on, the `secrets` of its workspace, so one agent's keys are never another's and they never pass through this machine - see [Workspace kinds](/cli/#credentials-the-cluster-already-holds-secrets). Those secrets come from the [Secrets](#secrets) tab: assign a secret to this computer or to the workspace the agent runs on and the agent gets it as its variable.
 
-**A computer is the published desktop plus its User data.** Every computer runs the [computer image](/cli/#the-computer-image) - a minimal Ubuntu desktop with a wallpaper and a taskbar, and no browser of its own - and what the agent needs on top of it comes from the workspace's [**User data**](#workspaces) script, run as root when the pod boots. On the [provisioned local cluster](#compute) that script installs Firefox with the [opentask extension](/opentask/) and autostarts it, so the agent's browser is open and already bridged to the pod's daemon. Closing the browser leaves the agent on the desktop, with the taskbar's launchers still there to reopen it, rather than on a black screen.
+**A computer is the published desktop plus its User data.** Every computer runs the [computer image](/cli/#the-computer-image) - a Debian 13 GNOME desktop with Chromium already paired to the pod's daemon - and what else the agent needs comes from the workspace's [**User data**](#workspaces) script, run as root when the pod boots. Closing an app leaves the agent on the desktop, with the dock's launchers still there to reopen it, rather than on a black screen.
 
 **Its tools come from that computer too.** An agent with no `workspace` gets the [MCP servers](#mcps) enabled on this computer, and an agent on a workspace gets that workspace's `mcp_servers`. Either way the agent's own `mcpServers` narrows the list to the servers it picked.
 
-Every new chat with that agent is teleported to that workspace before its first run, so its [Computer Use](/cli/#computer-use) drives that machine and not yours. A chat that already started can be [moved](#moving-a-chat) too. See [Workspace kinds](/cli/#workspace-kinds) for how the daemon registers and dials a workspace, and [`examples/computer-use`](https://github.com/inference-gateway/desktop/tree/main/examples/computer-use) for a runnable setup of three agents on Ubuntu desktops in a local Kubernetes cluster.
+Every new chat with that agent is teleported to that workspace before its first run, so its [Computer Use](/cli/#computer-use) drives that machine and not yours. A chat that already started can be [moved](#moving-a-chat) too. See [Workspace kinds](/cli/#workspace-kinds) for how the daemon registers and dials a workspace, and [`examples/computer-use`](https://github.com/inference-gateway/desktop/tree/main/examples/computer-use) for a runnable setup of three agents on computer desktops in a local Kubernetes cluster.
 
 **Computers** in the top bar shows one tile per chat that runs on a workspace. Each tile carries the latest screen of that computer, the agent's face and name, the workspace, the agent's last computer action, and a status:
 
