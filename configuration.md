@@ -27,6 +27,7 @@ const telemetrySettings = [
   { variable: 'TELEMETRY_METRICS_PORT', description: 'Port for telemetry metrics server', defaultValue: '9464' },
   { variable: 'TELEMETRY_TRACING_ENABLED', description: 'Emit OpenTelemetry tracing spans (requires TELEMETRY_ENABLED)', defaultValue: 'false' },
   { variable: 'TELEMETRY_TRACING_OTLP_ENDPOINT', description: 'OTLP/HTTP endpoint for trace export', defaultValue: 'http://localhost:4318' },
+  { variable: 'TELEMETRY_TEAM_FROM_CLAIM', description: 'Name of the claim in the verified bearer token whose string value becomes the team label of gateway-recorded metrics, so one gateway serves many teams and each request is labelled with its own. Point it at a claim your identity provider puts in every token, e.g. team, department, or azp for the calling client. Requires AUTH_ENABLED. Unset, or a token without that claim, records team=unknown', defaultValue: '""' },
 ];
 
 const oidcSettings = [
@@ -614,6 +615,7 @@ TELEMETRY_METRICS_PUSH_ENABLED=false
 TELEMETRY_METRICS_PORT=9464
 TELEMETRY_TRACING_ENABLED=false
 TELEMETRY_TRACING_OTLP_ENDPOINT=http://localhost:4318
+TELEMETRY_TEAM_FROM_CLAIM=
 # Model Context Protocol (MCP)
 MCP_ENABLED=false
 MCP_EXPOSE=false
