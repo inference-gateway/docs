@@ -2,6 +2,46 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.28](https://github.com/inference-gateway/docs/compare/0.9.27...0.9.28) (2026-11-29)
+
+### ♻️ Improvements
+
+* apply code readability guidelines ([#1271](https://github.com/inference-gateway/docs/issues/1271)) ([5283d1f](https://github.com/inference-gateway/docs/commit/5283d1f6522afb033dd88e3bcf3f3a66b5bd2da8))
+
+### 📚 Documentation
+
+* **agents:** add code readability guidelines ([#1269](https://github.com/inference-gateway/docs/issues/1269)) ([fc7af80](https://github.com/inference-gateway/docs/commit/fc7af809e164a46100203f9ba75c75d0e6c272b1))
+* **agents:** document nav and llms.txt registration, mermaid usage, and CI deployment ([#1279](https://github.com/inference-gateway/docs/issues/1279)) ([c868236](https://github.com/inference-gateway/docs/commit/c8682366ac417fe5787300c9778e3899d25ca050))
+* **cli,desktop:** document messaging another agent ([#1295](https://github.com/inference-gateway/docs/issues/1295)) ([b9c9930](https://github.com/inference-gateway/docs/commit/b9c99309e30cbc8998a51f4ddb3eabe7e0697aa4))
+* **cli:** describe the Debian 13 computer image with Chromium ([#1319](https://github.com/inference-gateway/docs/issues/1319)) ([e2bdcfc](https://github.com/inference-gateway/docs/commit/e2bdcfc680f42133d46b6e0feac86fe958a1de81))
+* **cli:** document /stop in rooms and the stop_room frame ([#1315](https://github.com/inference-gateway/docs/issues/1315)) ([0459707](https://github.com/inference-gateway/docs/commit/04597074873274fb165bf65db0e8d9ff57d86de1))
+* **cli:** document agent roles and infer agents create ([#1316](https://github.com/inference-gateway/docs/issues/1316)) ([0d95d22](https://github.com/inference-gateway/docs/commit/0d95d226ee9a32b3a2ae3ab1d0b040b4d7692ee8))
+* **cli:** document agent teams and Agent tool messaging ([#1285](https://github.com/inference-gateway/docs/issues/1285)) ([2202457](https://github.com/inference-gateway/docs/commit/2202457cfb4c8082dfdb48f6dff88b905fb8d08e))
+* **cli:** document built-in agents and main as default prompt ([#1283](https://github.com/inference-gateway/docs/issues/1283)) ([4b50549](https://github.com/inference-gateway/docs/commit/4b5054938863360060c5e06101ef262ae306cb10))
+* **cli:** document composer.yaml triggers and status bar ([#1296](https://github.com/inference-gateway/docs/issues/1296)) ([4de2bda](https://github.com/inference-gateway/docs/commit/4de2bdad9bb4b02c3a6fa0d8ba2a0bc6b26fc169))
+* **cli:** document daemon-hosted rooms and infer rooms post ([#1304](https://github.com/inference-gateway/docs/issues/1304)) ([f1000b1](https://github.com/inference-gateway/docs/commit/f1000b1d5e588be565d7e620704fa46581f5871e))
+* **cli:** document infer daemon stop, infer sessions and workspaces ([#1308](https://github.com/inference-gateway/docs/issues/1308)) ([5f4f89d](https://github.com/inference-gateway/docs/commit/5f4f89dbf383b33d40cb1317328b18c11e849905))
+* **cli:** document member hand-over in rooms and router.max_hops ([#1313](https://github.com/inference-gateway/docs/issues/1313)) ([f4520a0](https://github.com/inference-gateway/docs/commit/f4520a0a43956390d6ce43e558d70dbb9476758f))
+* **cli:** document rooms in the chat TUI, pickup, mode, rooms clear ([#1306](https://github.com/inference-gateway/docs/issues/1306)) ([b3c631d](https://github.com/inference-gateway/docs/commit/b3c631ddd0f0eb1259022daf3bf23a360d22499b))
+* **cli:** document rooms.yaml, the room log and infer rooms ([#1300](https://github.com/inference-gateway/docs/issues/1300)) ([5d42def](https://github.com/inference-gateway/docs/commit/5d42def1402f96c19cb12194af116e007924c136))
+* **cli:** document stable code on screen_result refusals ([#1278](https://github.com/inference-gateway/docs/issues/1278)) ([bb9da2e](https://github.com/inference-gateway/docs/commit/bb9da2e29e396810570d7ddf78f202724bb0502a))
+* **cli:** document switching a chat's main agent ([#1284](https://github.com/inference-gateway/docs/issues/1284)) ([e24c721](https://github.com/inference-gateway/docs/commit/e24c721ad04e1558e955026cbb84c889e3125e57))
+* **cli:** document the daemon "runs another build" notice ([#1314](https://github.com/inference-gateway/docs/issues/1314)) ([7f41141](https://github.com/inference-gateway/docs/commit/7f41141a85ce2020b62ffb86a5c1d1ee5e8b8715))
+* **cli:** fold standalone cli-* pages into cli.md sections ([#1303](https://github.com/inference-gateway/docs/issues/1303)) ([5d46e21](https://github.com/inference-gateway/docs/commit/5d46e2180b7d0176cd41551411a5c39cb0eb1711))
+* **desktop:** document composer.yaml trigger table and status bar ([#1299](https://github.com/inference-gateway/docs/issues/1299)) ([2da07c8](https://github.com/inference-gateway/docs/commit/2da07c839614cfd8fc3cfd6076f77418b636bdf3))
+* **desktop:** document failed config saves in the status line ([#1274](https://github.com/inference-gateway/docs/issues/1274)) ([e97b75d](https://github.com/inference-gateway/docs/commit/e97b75d9002ea95e7f6d657c810cb0f821083531))
+* **desktop:** document single-instance behavior ([#1275](https://github.com/inference-gateway/docs/issues/1275)) ([b82a853](https://github.com/inference-gateway/docs/commit/b82a85396105fcef81958c8de5789a689c4e9177))
+* **desktop:** document switching a chat's agent and project ([#1289](https://github.com/inference-gateway/docs/issues/1289)) ([185a36e](https://github.com/inference-gateway/docs/commit/185a36ec796ad96f585439292a5fb809741dc9bc))
+* **desktop:** move model picker to the bar above the composer ([#1288](https://github.com/inference-gateway/docs/issues/1288)) ([950f431](https://github.com/inference-gateway/docs/commit/950f4318f66bbb8babe1523792fb99a1e1a71a03))
+* document rooms in the CLI and the desktop app ([#1317](https://github.com/inference-gateway/docs/issues/1317)) ([411f4b5](https://github.com/inference-gateway/docs/commit/411f4b5b9f3cadfc6ffd47c01356b601ed171147))
+* document TELEMETRY_TEAM_FROM_CLAIM and the team label ([#1323](https://github.com/inference-gateway/docs/issues/1323)) ([8b0e612](https://github.com/inference-gateway/docs/commit/8b0e612cfd0118d40333b3e3c1a656d93e120f2c))
+* **observability:** document inference_gateway_cost_usd_total ([#1322](https://github.com/inference-gateway/docs/issues/1322)) ([bf390f1](https://github.com/inference-gateway/docs/commit/bf390f15840cb260f781dc8d4cdacb11972af4b4))
+
+### 🔧 Miscellaneous
+
+* **deps-dev:** bump wrangler from 4.163.0 to 4.165.0 in the bun group ([#1294](https://github.com/inference-gateway/docs/issues/1294)) ([d232a1a](https://github.com/inference-gateway/docs/commit/d232a1abaf847f97483f9495132f80ae76de1d91))
+* **deps:** bump actions/create-github-app-token ([#1293](https://github.com/inference-gateway/docs/issues/1293)) ([2005568](https://github.com/inference-gateway/docs/commit/2005568957dcf4eba0bce091ef2eb7c55bf912e1))
+
 ## [0.9.27](https://github.com/inference-gateway/docs/compare/0.9.26...0.9.27) (2026-11-17)
 
 ### ♻️ Improvements
