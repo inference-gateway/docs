@@ -19,6 +19,7 @@ The Inference Gateway CLI (`infer`) is a powerful Go-based command-line tool pro
 - **Smart Safety System** - Configurable approval workflow with diff visualization
 - **Beautiful TUI** - Scrollable interface with syntax highlighting and multiple themes
 - **Web Terminal** - Browser-based interface with tabbed sessions
+- **Rooms** - Talk to several agents in one place, routed by mention or a decision model ([Learn more](#rooms))
 - **Remote Messaging Channels** - Control the agent from Telegram and other platforms ([Learn more](#channels))
 - **Agent Skills** - Reusable, model-readable instruction folders loaded on demand, portable across vendors ([Learn more](#skills))
 - **Custom Tools** - Add tools written in any language with one YAML manifest per tool ([Learn more](#custom-tools))
