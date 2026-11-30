@@ -19,13 +19,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  alias:
+    name: Resolve branch alias
+    if: github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    outputs:
+      alias: ${{ steps.alias.outputs.alias }}
+      url: ${{ steps.alias.outputs.url }}
+    steps:
+      - name: Resolve branch alias
+        id: alias
+        run: |
+          alias=$(echo "$GITHUB_HEAD_REF" | tr '/_.' '---' | tr '[:upper:]' '[:lower:]' | cut -c1-28 | sed 's/-*$//')
+          echo "alias=$alias" >> "$GITHUB_OUTPUT"
+          echo "url=https://preview-$alias.inference-gateway.com" >> "$GITHUB_OUTPUT"
+
   preview:
     name: Deploy preview
-    if: github.event.action != 'closed' && github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: alias
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     environment:
       name: preview-pr-${{ github.event.number }}
-      url: ${{ steps.alias.outputs.url }}
+      url: ${{ needs.alias.outputs.url }}
     steps:
       - uses: actions/create-github-app-token@v3.4.0
         id: app-token
@@ -52,17 +68,10 @@ jobs:
       - name: Build static site
         run: bun run build
 
-      - name: Resolve branch alias
-        id: alias
-        run: |
-          alias=$(echo "$GITHUB_HEAD_REF" | tr '/_.' '---' | tr '[:upper:]' '[:lower:]' | cut -c1-28 | sed 's/-*$//')
-          echo "alias=$alias" >> "$GITHUB_OUTPUT"
-          echo "url=https://preview-$alias.inference-gateway.com" >> "$GITHUB_OUTPUT"
-
       - name: Upload preview version
         run: bunx wrangler versions upload --preview-alias "$ALIAS"
         env:
-          ALIAS: ${{ steps.alias.outputs.alias }}
+          ALIAS: ${{ needs.alias.outputs.alias }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -72,11 +81,12 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ github.event.number }}
-          URL: ${{ steps.alias.outputs.url }}
+          URL: ${{ needs.alias.outputs.url }}
 
   teardown:
     name: Destroy preview
-    if: github.event.action == 'closed' && github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: alias
+    if: github.event.action == 'closed'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/create-github-app-token@v3.4.0
@@ -101,17 +111,13 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Resolve branch alias
-        id: alias
-        run: echo "alias=$(echo "$GITHUB_HEAD_REF" | tr '/_.' '---' | tr '[:upper:]' '[:lower:]' | cut -c1-28 | sed 's/-*$//')" >> "$GITHUB_OUTPUT"
-
       - name: Point alias at a tombstone version
         run: |
           mkdir -p .tombstone
           printf '<!doctype html><title>Preview destroyed</title><h1>410</h1><p>This preview environment was destroyed when its pull request closed.</p>' > .tombstone/index.html
           bunx wrangler versions upload --assets .tombstone --preview-alias "$ALIAS"
         env:
-          ALIAS: ${{ steps.alias.outputs.alias }}
+          ALIAS: ${{ needs.alias.outputs.alias }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
