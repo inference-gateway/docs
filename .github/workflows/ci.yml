@@ -60,6 +60,9 @@ jobs:
       - name: Build static site
         run: bun run build
 
+      - name: Check CSP covers inline scripts
+        run: bun scripts/check-csp-hashes.mjs
+
   drift:
     name: Docs drift
     runs-on: ubuntu-24.04
