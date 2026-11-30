@@ -52,6 +52,7 @@ jobs:
 
       - name: Install semantic release and plugins
         run: |
+          # The writer override is required: the pinned commit-analyzer 13.x and release-notes-generator 14.x depend on conventional-changelog-writer 8.x while conventional-changelog-conventionalcommits 10.x needs writer 9 or newer, and generateNotes fails without it
           mkdir -p "$RUNNER_TEMP/semantic-release"
           cat > "$RUNNER_TEMP/semantic-release/package.json" <<'EOF'
           {
