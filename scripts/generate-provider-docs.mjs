@@ -29,8 +29,12 @@ function argValue(name) {
   return undefined;
 }
 
+function schemaFilePath() {
+  return argValue('schema-file') || process.env.SCHEMA_FILE;
+}
+
 async function loadSchemaText() {
-  const file = argValue('schema-file') || process.env.SCHEMA_FILE;
+  const file = schemaFilePath();
   if (file) {
     const path = file.startsWith('/') ? file : join(REPO_ROOT, file);
     return readFileSync(path, 'utf8');
@@ -206,6 +210,10 @@ export function renderVisionList(providers) {
     .map((p) => `- **${p.displayName}**: ${p.vision}`);
 }
 
+function joinBlocksWithBlankLine(blocks) {
+  return blocks.flatMap((b, i) => (i === 0 ? b : ['', ...b]));
+}
+
 export function renderSettingsConsts(providers) {
   const blocks = providers.map((p) => {
     const entries = [
@@ -218,7 +226,7 @@ export function renderSettingsConsts(providers) {
     }
     return [`const ${p.constName} = [`, ...entries, `];`];
   });
-  return blocks.flatMap((b, i) => (i === 0 ? b : ['', ...b]));
+  return joinBlocksWithBlankLine(blocks);
 }
 
 export function renderConfigSections(providers) {
@@ -227,7 +235,7 @@ export function renderConfigSections(providers) {
     '',
     `<ConfigTable :rows="${p.constName}" />`,
   ]);
-  return blocks.flatMap((b, i) => (i === 0 ? b : ['', ...b]));
+  return joinBlocksWithBlankLine(blocks);
 }
 
 // A duplicate marker pair usually means a merge dropped two copies of a generated
@@ -274,14 +282,6 @@ function updateFile(relPath, regions) {
   return relPath;
 }
 
-const GENERATED_FILES = [
-  'supported-providers.md',
-  'configuration.md',
-  'sdks.md',
-  'rust-adk.md',
-  'typescript-adk.md',
-];
-
 const REGIONS_BY_FILE = {
   'supported-providers.md': (providers) => [
     ['providers-table', renderProvidersTable(providers)],
@@ -297,6 +297,8 @@ const REGIONS_BY_FILE = {
   'typescript-adk.md': (providers) => [['adk-provider-table', renderAdkProviderTable(providers)]],
 };
 
+const GENERATED_FILES = Object.keys(REGIONS_BY_FILE);
+
 async function main() {
   const overrides = JSON.parse(readFileSync(join(SCRIPT_DIR, 'provider-overrides.json'), 'utf8'));
   const schemaText = await loadSchemaText();
@@ -308,7 +310,7 @@ async function main() {
   }
   formatWithPrettier(GENERATED_FILES);
 
-  const localFile = argValue('schema-file') || process.env.SCHEMA_FILE;
+  const localFile = schemaFilePath();
   const source = localFile ? `local file ${localFile}` : SCHEMA_URL;
   console.log(
     `Generated ${providers.length} providers (${providers.map((p) => p.id).join(', ')}) ` +
