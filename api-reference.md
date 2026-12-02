@@ -993,7 +993,7 @@ curl -X POST http://localhost:8080/v1/audio/speech \
   -d '{"model":"local/qwen3-tts","input":"Hallo vom Inference Gateway.","voice":"default","language":"de","response_format":"wav"}'
 ```
 
-**Assets and cache.** The binary and weights are fetched in the background at startup when `AUDIO_ENABLED=true`, and on demand otherwise, then cached in fixed, non-configurable locations shared with the [CLI](/cli/#text-to-speech): GGUF models in `~/.infer/models/tts`, binaries in `~/.infer/bin`. A `llama-tts` already on `PATH` wins. Otherwise the binary comes from one pinned [inference-gateway/binaries](https://github.com/inference-gateway/binaries) release, with a per-platform sha256 built into the gateway. The pin moves only with a gateway release - a newer `llama-tts` release is never picked up on its own. A download that does not match the pinned sha256 is rejected, a cached `llama-tts` that does not match is replaced, and a matching cache is used without any network call. To run a different `llama-tts`, upgrade the gateway or put your own binary on `PATH`. A binary found on `PATH` and already present GGUF weights are never re-downloaded, whether they came from an earlier run, the CLI, a mounted volume, or a pre-baked image layer. Downloads write to a temp file and atomically rename, so a CLI and a gateway downloading at the same time never corrupt the cache.
+**Assets and cache.** The binary and weights are fetched in the background at startup when `AUDIO_ENABLED=true`, and on demand otherwise, then cached in fixed, non-configurable locations shared with the [CLI](/cli/#text-to-speech): GGUF models in `~/.infer/models/tts`, binaries in `~/.infer/bin`. A `llama-tts` already on `PATH` wins. Otherwise the binary comes from one pinned [inference-gateway/binaries](https://github.com/inference-gateway/binaries) release, with a per-platform sha256 built into the gateway. The pin moves only with a gateway release - a newer `llama-tts` release is never picked up on its own. A download that does not match the pinned sha256 is rejected, a cached `llama-tts` that does not match is replaced, and a matching cache is used without any network call. To run a different `llama-tts`, upgrade the gateway or put your own binary on `PATH`. A binary found on `PATH` and already present GGUF weights are never re-downloaded, whether they came from an earlier run, the CLI, a mounted volume, or a pre-baked image layer. Downloads write to a temp file and atomically rename, so a CLI and a gateway downloading at the same time never corrupt the cache. The container image runs as the non-root uid `65532` with `HOME=/home/nonroot`, so `~/.infer` resolves to `/home/nonroot/.infer` - that directory must be writable, for example an `emptyDir` or volume mounted at `/home/nonroot` when the root filesystem is read-only. See [Non-root user](/getting-started/#non-root-user).
 
 **While assets are downloading**, the endpoint answers `503 Service Unavailable` with a `Retry-After` header and download progress in the body rather than holding the request open. Boot and chat routes are never blocked. A failed download is retried in the background on the next request.
 
@@ -1563,6 +1563,20 @@ Where:
 - `{METHOD}` is any HTTP method (GET, POST, PUT, DELETE, PATCH)
 - `{provider}` is one of the supported providers
 - `{path}` is the path to proxy to the provider API
+
+#### Forwarded Request Headers
+
+The proxy forwards only an allow-list of client request headers to the provider:
+
+- `Content-Type`
+- `Accept`
+- `Accept-Encoding`
+- `Content-Length`
+- `User-Agent`
+
+The gateway then adds the provider credential, the provider's configured extra headers and the trace context.
+
+Every other client header is dropped. This includes `Cookie`, `Forwarded`, `X-Forwarded-*`, identity headers set by an auth proxy, and provider-specific headers such as `OpenAI-Organization`, `OpenAI-Project`, `anthropic-beta` or `x-goog-user-project`. Sending them to `/proxy` has no effect - they never reach the provider.
 
 #### Example: OpenAI Chat Completion
 

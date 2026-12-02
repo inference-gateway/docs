@@ -163,7 +163,7 @@ To also skip the MCP and telemetry middlewares, use the proxy endpoint instead:
 ANY /proxy/{provider}/{path}
 ```
 
-`/proxy/...` forwards the request unchanged, but it is not an unauthenticated back door: the OIDC middleware skips only `/health` and the RFC 9728 protected-resource metadata path, and the guardrails `pre_call` check runs on every path. Only the MCP and telemetry middlewares are limited to chat completions. Use it for debugging only.
+`/proxy/...` forwards the request body unchanged and only an allow-list of client headers (see [Forwarded Request Headers](/api-reference/#forwarded-request-headers)), but it is not an unauthenticated back door: the OIDC middleware skips only `/health` and the RFC 9728 protected-resource metadata path, and the guardrails `pre_call` check runs on every path. Only the MCP and telemetry middlewares are limited to chat completions. Use it for debugging only.
 
 ## Configuration
 
