@@ -1564,6 +1564,20 @@ Where:
 - `{provider}` is one of the supported providers
 - `{path}` is the path to proxy to the provider API
 
+#### Forwarded Request Headers
+
+The proxy forwards only an allow-list of client request headers to the provider:
+
+- `Content-Type`
+- `Accept`
+- `Accept-Encoding`
+- `Content-Length`
+- `User-Agent`
+
+The gateway then adds the provider credential, the provider's configured extra headers and the trace context.
+
+Every other client header is dropped. This includes `Cookie`, `Forwarded`, `X-Forwarded-*`, identity headers set by an auth proxy, and provider-specific headers such as `OpenAI-Organization`, `OpenAI-Project`, `anthropic-beta` or `x-goog-user-project`. Sending them to `/proxy` has no effect - they never reach the provider.
+
 #### Example: OpenAI Chat Completion
 
 ```http
