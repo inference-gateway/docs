@@ -19,14 +19,33 @@ const terminals = [
 const NOTHING_COPIED = -1;
 const COPIED_RESET_DELAY_MS = 2000;
 
-const copied = ref(NOTHING_COPIED);
+type CopyState = 'idle' | 'copied' | 'failed';
+
+const COPY_LABELS: Record<CopyState, { title: string; ariaLabel: string }> = {
+  idle: { title: 'Copy', ariaLabel: 'Copy command to clipboard' },
+  copied: { title: 'Copied!', ariaLabel: 'Command copied' },
+  failed: {
+    title: 'Copy failed',
+    ariaLabel: 'Copy failed - select the command to copy it manually',
+  },
+};
+
+const copiedIndex = ref(NOTHING_COPIED);
+const copiedState = ref<CopyState>('idle');
+
+function copyState(index: number): CopyState {
+  return copiedIndex.value === index ? copiedState.value : 'idle';
+}
 
 async function copy(index: number) {
   try {
     await navigator.clipboard.writeText(terminals[index].commands.join('\n'));
-    copied.value = index;
-    setTimeout(() => (copied.value = NOTHING_COPIED), COPIED_RESET_DELAY_MS);
-  } catch {}
+    copiedState.value = 'copied';
+  } catch {
+    copiedState.value = 'failed';
+  }
+  copiedIndex.value = index;
+  setTimeout(() => (copiedIndex.value = NOTHING_COPIED), COPIED_RESET_DELAY_MS);
 }
 </script>
 
@@ -41,8 +60,8 @@ async function copy(index: number) {
         <button
           class="quickstart-copy"
           type="button"
-          :title="copied === index ? 'Copied!' : 'Copy'"
-          :aria-label="copied === index ? 'Command copied' : 'Copy command to clipboard'"
+          :title="COPY_LABELS[copyState(index)].title"
+          :aria-label="COPY_LABELS[copyState(index)].ariaLabel"
           @click="copy(index)"
         >
           <svg
@@ -56,7 +75,8 @@ async function copy(index: number) {
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path v-if="copied === index" d="M20 6 9 17l-5-5" />
+            <path v-if="copyState(index) === 'copied'" d="M20 6 9 17l-5-5" />
+            <path v-else-if="copyState(index) === 'failed'" d="M18 6 6 18M6 6l12 12" />
             <template v-else>
               <rect x="9" y="9" width="11" height="11" rx="2" />
               <path d="M5 15V5a2 2 0 0 1 2-2h10" />
