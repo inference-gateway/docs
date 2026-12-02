@@ -2207,6 +2207,10 @@ The page lives at `/terminal/` on the daemon's [binding](#starting-the-daemon) l
 
 The page sends the token once, in the first frame of each tab's socket, and keeps it in the browser's session storage after the first load, so a URL without the token works in the same browser session. A socket without the token, or without a verified client certificate when the binding requires one, is closed. A browser that cannot present the client certificate `tls.mode: ca` requires is served the page but opens no tab.
 
+Before the token is checked, the socket checks the request's `Origin`, with the same policy as the binding's `/ws`. The daemon accepts an upgrade with no `Origin`, an `Origin` whose host matches the request's `Host` (the page the daemon serves itself), or a browser-extension origin. Any other origin is refused with HTTP `403` before the upgrade, so the token or client certificate is the second gate, not the only one.
+
+Open the page from the binding's own address. A page served from a different hostname - a reverse proxy that rewrites the host, or an `<iframe>` on another site - is no longer supported, because the browser sends that foreign origin and the socket refuses it even when the token is right.
+
 A binding on any host but loopback must serve TLS. Point `binding.host` at `0.0.0.0` with `tls.mode: files` and a certificate, then open the URL with this machine's address:
 
 ```yaml
