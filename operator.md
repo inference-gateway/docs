@@ -1321,6 +1321,8 @@ spec:
 
 **The models are not persisted.** The engine's binary and GGUF weights, about 1.4 GB, are downloaded into the pod's **ephemeral storage** on first use. A restarted or rescheduled pod downloads them again, and requests answer `503` with a `Retry-After` while it does.
 
+**Keep `/home/nonroot` writable.** The gateway image runs as the non-root uid/gid `65532`, so it fits `runAsNonRoot` and the Pod Security Standards "restricted" profile. The local engine caches its assets in `/home/nonroot/.infer`, which must stay writable - with a read-only root filesystem it needs an `emptyDir` at `/home/nonroot`. See [Non-root user](/getting-started/#non-root-user).
+
 ## Routing (Gateway API)
 
 `spec.gatewayAPI` exposes the gateway to north-south traffic through the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) (`gateway.networking.k8s.io`). It is the `v1alpha1` successor to the removed `ingress` field: instead of an `Ingress` fronted by ingress-nginx, the operator provisions a Gateway API `Gateway` and `HTTPRoute` for the gateway Service, served by [Envoy Gateway](https://gateway.envoyproxy.io/) (the `envoy` GatewayClass). It is unrelated to [`spec.routing`](#model-routing) (gateway-native model routing) above - the field was renamed from `spec.routing` to `spec.gatewayAPI` to free that name for model routing.

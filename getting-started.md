@@ -16,6 +16,37 @@ docker pull ghcr.io/inference-gateway/inference-gateway:latest
 docker run --rm -it -p 8080:8080 -e OPENAI_API_KEY=your_key_here ghcr.io/inference-gateway/inference-gateway:latest
 ```
 
+### Non-root user
+
+The gateway image runs as the distroless `nonroot` user - uid/gid `65532` with `HOME=/home/nonroot` - not as root. It works under `runAsNonRoot: true` and the Kubernetes Pod Security Standards "restricted" profile without changes.
+
+With `AUDIO_ENABLED` or `VIDEOS_ENABLED` on, the local engines cache their binaries and weights in `~/.infer`, so `/home/nonroot` must be writable. Mount any volume there, not under `/root`:
+
+```bash
+docker run --rm -it -p 8080:8080 -e AUDIO_ENABLED=true \
+  -v infer-cache:/home/nonroot/.infer \
+  ghcr.io/inference-gateway/inference-gateway:latest
+```
+
+On Kubernetes with `readOnlyRootFilesystem: true`, give the gateway container an `emptyDir` at `/home/nonroot`:
+
+```yaml
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+volumeMounts:
+  - name: home
+    mountPath: /home/nonroot
+# and in the pod spec:
+# volumes:
+#   - name: home
+#     emptyDir: {}
+```
+
 ### Using Docker Compose
 
 Checkout the [basic Docker Compose example](https://github.com/inference-gateway/inference-gateway/tree/main/examples/basic/docker-compose), or the [examples index](https://github.com/inference-gateway/inference-gateway/blob/main/examples/README.md) for one entry per domain (auth, mcp, monitoring, hybrid, and more).
