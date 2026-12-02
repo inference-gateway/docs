@@ -4,9 +4,9 @@
   "private": true,
   "description": "Documentation site for Inference Gateway.",
   "type": "module",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "engines": {
-    "bun": ">=1.4.4"
+    "bun": ">=1.4.5"
   },
   "scripts": {
     "dev": "vitepress dev",
