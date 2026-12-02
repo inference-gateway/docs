@@ -5690,7 +5690,7 @@ The gateway serves `/v1/audio/speech` only when it runs with `AUDIO_ENABLED=true
 - **The gateway the CLI starts** gets `AUDIO_ENABLED=true` and `AUDIO_LOCAL_AUTO_DOWNLOAD=<text_to_speech.auto_download>` automatically while `text_to_speech.enabled` is set. It then fetches the `local/qwen3-tts` binary and models on first use, about 1.4 GB into `~/.infer/bin/tools` and `~/.infer/models/tts`. Requests answer `503` with a `Retry-After` while it warms up.
 - **A gateway you run yourself** needs `AUDIO_ENABLED=true` set on it. For a model other than `local/...`, only providers with Audio API support can serve the endpoint.
 
-`infer binaries status` and `infer binaries install` manage the same `~/.infer/bin/tools` cache, so `llama-tts` can be installed ahead of time.
+`infer binaries status` and `infer binaries install` manage the same `~/.infer/bin/tools` cache, so `llama-tts` can be installed ahead of time. The gateway pins `llama-tts` to one release and sha256 per gateway version, so a cached copy from another release is replaced when the gateway fetches its assets. A `llama-tts` on `PATH` overrides the pin.
 
 ```bash
 curl -X POST http://localhost:8080/v1/audio/speech \
