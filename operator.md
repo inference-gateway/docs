@@ -145,30 +145,30 @@ The `Gateway`, `Agent`, `MCP` and `GPU` examples on this page assume their names
 
 Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://github.com/inference-gateway/operator/blob/main/api/v1alpha1/gateway_types.go).
 
-| Field                                                                                          | Description                                                                                                                                                                                |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `replicas`                                                                                     | Pod count (1-100, default `1`).                                                                                                                                                            |
-| `image`                                                                                        | Container image, default `ghcr.io/inference-gateway/inference-gateway:latest`.                                                                                                             |
-| `environment`                                                                                  | One of `development`, `staging`, `production` (default `production`).                                                                                                                      |
-| `server.port` / `server.host` / `server.timeouts` / `server.tls`                               | HTTP server settings. See [Gateway Server (`spec.server`)](#gateway-server-spec-server).                                                                                                   |
-| `client.tls.{caRef,certificateRef,keyRef}`                                                     | TLS material for outbound provider calls. See [Mutual TLS (`clientCARef` and `spec.client.tls`)](#mutual-tls-clientcaref-and-spec-client-tls).                                             |
-| `auth.enabled` / `auth.provider` / `auth.oidc`                                                 | Authentication. `provider` is `oidc`, `jwt`, or `basic`. See [Authentication (OIDC)](#authentication-oidc).                                                                                |
-| `providers[]`                                                                                  | Each item: `name`, `enabled`, and an `env` list of `corev1.EnvVar`. Provider keys are passed through unchanged.                                                                            |
-| `telemetry.enabled` / `telemetry.metrics.{enabled,port}`                                       | OpenTelemetry metrics. `metrics.port` configures the gateway process - see [Gateway Server (`spec.server`)](#gateway-server-spec-server).                                                  |
-| `telemetry.traces.exporter.otlp.endpoint`                                                      | Tracing. With `telemetry.enabled: true`, it sets `TELEMETRY_TRACING_ENABLED=true` and `TELEMETRY_TRACING_OTLP_ENDPOINT` on the gateway container.                                          |
-| `mcp.enabled` / `mcp.expose` / `mcp.resourceUrl` / `mcp.toolMode` / `mcp.timeouts`             | MCP client configuration. See [MCP Servers (`spec.mcp`)](#mcp-servers-spec-mcp).                                                                                                           |
-| `mcp.servers[]` / `mcp.serviceDiscovery`                                                       | Static MCP servers (`name`, `url`) and discovery of `MCP` CRs by label selector. Both feed `MCP_SERVERS`. `mcp.healthCheck` tunes the gateway's health polling of all of them.             |
-| `a2a.enabled` / `a2a.resourceUrl` / `a2a.timeouts` / `a2a.cardRefreshInterval`                 | Turn the gateway into an A2A server. See [A2A Agents (`spec.a2a`)](#a2a-agents-spec-a2a).                                                                                                  |
-| `a2a.agents[]` / `a2a.serviceDiscovery`                                                        | Static agents (`name`, `url`) and discovery of `Agent` CRs by label selector. Both feed `A2A_AGENTS`.                                                                                      |
-| `service.{type,port,annotations}`                                                              | Kubernetes Service for the gateway. See [Gateway Service (`spec.service`)](#gateway-service-spec-service).                                                                                 |
-| `routing.{enabled,config,configMapRef}`                                                        | Gateway-native round-robin model routing (`ROUTING_ENABLED` / `ROUTING_CONFIG_PATH`). Distinct from `gatewayAPI`. See [Model Routing](#model-routing).                                     |
-| `gatewayAPI.{enabled,gateway,httpRoute}`                                                       | North-south traffic via the Kubernetes Gateway API (`gateway.networking.k8s.io`). Successor to the removed `ingress` field. See [Routing (Gateway API)](#routing-gateway-api).             |
-| `hpa.{enabled,config}`                                                                         | Wraps a `HorizontalPodAutoscalerSpec`. See the [Kubernetes HPA docs](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/) for the `metrics[]` and `behavior` shape. |
-| `guardrails.{enabled,failMode,externalUrl,externalTimeout,configMapRef}`                       | OPA/Rego policy enforcement. See [Guardrails (`spec.guardrails`)](#guardrails-spec-guardrails).                                                                                            |
-| `audio.enabled`                                                                                | Serve the gateway's Audio API (`AUDIO_ENABLED`, default `false`). See [Audio (`spec.audio`)](#audio-spec-audio).                                                                           |
-| `serviceAccount.{create,name}`                                                                 | Pod service account.                                                                                                                                                                       |
-| `resources.requests` / `resources.limits`                                                      | CPU and memory.                                                                                                                                                                            |
-| `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod).                                                                                   |
+| Field                                                                                                          | Description                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `replicas`                                                                                                     | Pod count (1-100, default `1`).                                                                                                                                                            |
+| `image`                                                                                                        | Container image, default `ghcr.io/inference-gateway/inference-gateway:latest`.                                                                                                             |
+| `environment`                                                                                                  | One of `development`, `staging`, `production` (default `production`).                                                                                                                      |
+| `server.port` / `server.host` / `server.timeouts` / `server.tls`                                               | HTTP server settings. See [Gateway Server (`spec.server`)](#gateway-server-spec-server).                                                                                                   |
+| `client.tls.{caRef,certificateRef,keyRef}`                                                                     | TLS material for outbound provider calls. See [Mutual TLS (`clientCARef` and `spec.client.tls`)](#mutual-tls-clientcaref-and-spec-client-tls).                                             |
+| `auth.enabled` / `auth.provider` / `auth.oidc`                                                                 | Authentication. `provider` is `oidc`, `jwt`, or `basic`. See [Authentication (OIDC)](#authentication-oidc).                                                                                |
+| `providers[]`                                                                                                  | Each item: `name`, `enabled`, and an `env` list of `corev1.EnvVar`. Provider keys are passed through unchanged.                                                                            |
+| `telemetry.enabled` / `telemetry.metrics.{enabled,port}`                                                       | OpenTelemetry metrics. `metrics.port` configures the gateway process - see [Gateway Server (`spec.server`)](#gateway-server-spec-server).                                                  |
+| `telemetry.traces.exporter.otlp.endpoint`                                                                      | Tracing. With `telemetry.enabled: true`, it sets `TELEMETRY_TRACING_ENABLED=true` and `TELEMETRY_TRACING_OTLP_ENDPOINT` on the gateway container.                                          |
+| `mcp.enabled` / `mcp.expose` / `mcp.resourceUrl` / `mcp.toolMode` / `mcp.timeouts`                             | MCP client configuration. See [MCP Servers (`spec.mcp`)](#mcp-servers-spec-mcp).                                                                                                           |
+| `mcp.servers[]` / `mcp.serviceDiscovery`                                                                       | Static MCP servers (`name`, `url`) and discovery of `MCP` CRs by label selector. Both feed `MCP_SERVERS`. `mcp.healthCheck` tunes the gateway's health polling of all of them.             |
+| `a2a.enabled` / `a2a.resourceUrl` / `a2a.timeouts` / `a2a.cardRefreshInterval`                                 | Turn the gateway into an A2A server. See [A2A Agents (`spec.a2a`)](#a2a-agents-spec-a2a).                                                                                                  |
+| `a2a.agents[]` / `a2a.serviceDiscovery`                                                                        | Static agents (`name`, `url`) and discovery of `Agent` CRs by label selector. Both feed `A2A_AGENTS`.                                                                                      |
+| `service.{type,port,annotations}`                                                                              | Kubernetes Service for the gateway. See [Gateway Service (`spec.service`)](#gateway-service-spec-service).                                                                                 |
+| `routing.{enabled,config,configMapRef}`                                                                        | Gateway-native round-robin model routing (`ROUTING_ENABLED` / `ROUTING_CONFIG_PATH`). Distinct from `gatewayAPI`. See [Model Routing](#model-routing).                                     |
+| `gatewayAPI.{enabled,gateway,httpRoute}`                                                                       | North-south traffic via the Kubernetes Gateway API (`gateway.networking.k8s.io`). Successor to the removed `ingress` field. See [Routing (Gateway API)](#routing-gateway-api).             |
+| `hpa.{enabled,config}`                                                                                         | Wraps a `HorizontalPodAutoscalerSpec`. See the [Kubernetes HPA docs](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/) for the `metrics[]` and `behavior` shape. |
+| `guardrails.{enabled,failMode,externalUrl,externalTimeout,configMapRef}`                                       | OPA/Rego policy enforcement. See [Guardrails (`spec.guardrails`)](#guardrails-spec-guardrails).                                                                                            |
+| `audio.enabled`                                                                                                | Serve the gateway's Audio API (`AUDIO_ENABLED`, default `false`). See [Audio (`spec.audio`)](#audio-spec-audio).                                                                           |
+| `serviceAccount.{create,name}`                                                                                 | Pod service account.                                                                                                                                                                       |
+| `resources.requests` / `resources.limits`                                                                      | CPU and memory.                                                                                                                                                                            |
+| `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity,securityContext}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod).                                                                                   |
 
 Provider env vars referenced via Secrets follow the standard `valueFrom.secretKeyRef` pattern - see [Configuration](/configuration/) for the full list of variables each provider accepts.
 
@@ -372,20 +372,20 @@ These fields require operator v0.27.0 or later - older operators silently ignore
 
 Deploys an A2A worker. Agents are dispatched to by an `Orchestrator`, by a `Gateway` with [`spec.a2a`](#a2a-agents-spec-a2a) enabled, or by any other A2A client. The agent typically calls back into the gateway for its own LLM completions via `agent.llm.baseURL`. Source: [`api/v1alpha1/agent_types.go`](https://github.com/inference-gateway/operator/blob/main/api/v1alpha1/agent_types.go). See [A2A Integration](/a2a/) for protocol background.
 
-| Field                                                                                                    | Description                                                                                                            |
-| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `image`                                                                                                  | Required agent container image.                                                                                        |
-| `port` / `host` / `readTimeout` / `writeTimeout` / `idleTimeout`                                         | HTTP server settings (defaults: `8080`, `0.0.0.0`, `30s`, `30s`, `60s`).                                               |
-| `logging.{level,format}`                                                                                 | Defaults: `info`, `json`.                                                                                              |
-| `tls.{enabled,secretRef}`                                                                                | TLS for the agent's HTTP server.                                                                                       |
-| `agent.maxConversationHistory` / `agent.maxChatCompletionIterations` / `agent.maxRetries`                | LLM loop limits (defaults `10`, `5`, `3`).                                                                             |
-| `agent.llm.baseURL`                                                                                      | LLM endpoint (typically the gateway URL).                                                                              |
-| `agent.llm.model`                                                                                        | `provider/model` format. The prefix is split out as `A2A_AGENT_CLIENT_PROVIDER`, the rest as `A2A_AGENT_CLIENT_MODEL`. |
-| `agent.llm.maxTokens` / `agent.llm.temperature` / `agent.llm.systemPrompt` / `agent.llm.customHeaders[]` | LLM tuning.                                                                                                            |
-| `agent.llm.apiKeySecretRef`                                                                              | `corev1.SecretKeySelector` for the LLM API key.                                                                        |
-| `queue.{enabled,maxSize,cleanupInterval}`                                                                | Optional task queue.                                                                                                   |
-| `env[]`                                                                                                  | Additional pod env vars.                                                                                               |
-| `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity}`           | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod).               |
+| Field                                                                                                          | Description                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `image`                                                                                                        | Required agent container image.                                                                                        |
+| `port` / `host` / `readTimeout` / `writeTimeout` / `idleTimeout`                                               | HTTP server settings (defaults: `8080`, `0.0.0.0`, `30s`, `30s`, `60s`).                                               |
+| `logging.{level,format}`                                                                                       | Defaults: `info`, `json`.                                                                                              |
+| `tls.{enabled,secretRef}`                                                                                      | TLS for the agent's HTTP server.                                                                                       |
+| `agent.maxConversationHistory` / `agent.maxChatCompletionIterations` / `agent.maxRetries`                      | LLM loop limits (defaults `10`, `5`, `3`).                                                                             |
+| `agent.llm.baseURL`                                                                                            | LLM endpoint (typically the gateway URL).                                                                              |
+| `agent.llm.model`                                                                                              | `provider/model` format. The prefix is split out as `A2A_AGENT_CLIENT_PROVIDER`, the rest as `A2A_AGENT_CLIENT_MODEL`. |
+| `agent.llm.maxTokens` / `agent.llm.temperature` / `agent.llm.systemPrompt` / `agent.llm.customHeaders[]`       | LLM tuning.                                                                                                            |
+| `agent.llm.apiKeySecretRef`                                                                                    | `corev1.SecretKeySelector` for the LLM API key.                                                                        |
+| `queue.{enabled,maxSize,cleanupInterval}`                                                                      | Optional task queue.                                                                                                   |
+| `env[]`                                                                                                        | Additional pod env vars.                                                                                               |
+| `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity,securityContext}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod).               |
 
 The operator publishes the agent's discovered capabilities into `status.card`, which the orchestrator and [`Gateway.spec.a2a.serviceDiscovery`](#a2a-agents-spec-a2a) consume through service discovery.
 
@@ -395,16 +395,16 @@ The operator publishes the agent's discovered capabilities into `status.card`, w
 
 Deploys a Model Context Protocol server. Source: [`api/v1alpha1/mcp_types.go`](https://github.com/inference-gateway/operator/blob/main/api/v1alpha1/mcp_types.go). See [MCP Integration](/mcp/) for protocol background.
 
-| Field                                                                                          | Description                                                                                              |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `replicas`                                                                                     | Pod count (default `1`).                                                                                 |
-| `image`                                                                                        | Container image, default `node:lts`.                                                                     |
-| `server.port`                                                                                  | Listen port (default `8080`).                                                                            |
-| `server.command` / `server.args`                                                               | Override the container command.                                                                          |
-| `server.timeout`                                                                               | Request timeout (default `30s`).                                                                         |
-| `server.tls.{enabled,secretName}`                                                              | TLS cert from a Secret. `secretName` is required when TLS is enabled.                                    |
-| `hpa.{enabled,config}`                                                                         | Same shape as `Gateway.hpa`.                                                                             |
-| `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod). |
+| Field                                                                                                          | Description                                                                                              |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `replicas`                                                                                                     | Pod count (default `1`).                                                                                 |
+| `image`                                                                                                        | Container image, default `node:lts`.                                                                     |
+| `server.port`                                                                                                  | Listen port (default `8080`).                                                                            |
+| `server.command` / `server.args`                                                                               | Override the container command.                                                                          |
+| `server.timeout`                                                                                               | Request timeout (default `30s`).                                                                         |
+| `server.tls.{enabled,secretName}`                                                                              | TLS cert from a Secret. `secretName` is required when TLS is enabled.                                    |
+| `hpa.{enabled,config}`                                                                                         | Same shape as `Gateway.hpa`.                                                                             |
+| `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity,securityContext}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod). |
 
 `metadata.name` doubles as the server's alias when a `Gateway` picks the CR up through [`spec.mcp.serviceDiscovery`](#mcp-servers-spec-mcp), so keep it short and matching `^[a-z0-9_-]+$` - an `MCP` named `time` exposes its tools as <code v-pre>mcp_time_&lt;tool&gt;</code>.
 
@@ -717,16 +717,17 @@ For a complete runnable example, see [`examples/gpu/`](https://github.com/infere
 
 `Gateway`, `Agent` and `MCP` share a `spec.pod` block that shapes the pods their controllers create. The labels and annotations opt the pods into a sidecar injector (Istio, Linkerd, NetBird), the container and volume fields add sidecars where there is no injector, and the three scheduling fields pass through to the pod spec unchanged. `Orchestrator` and `GPU` do not have this block.
 
-| Field            | Type                  | Description                                                                                                               |
-| ---------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `labels`         | `map[string]string`   | Added to the pod template, for example to opt into a sidecar injector. Operator-owned labels take precedence - see below. |
-| `annotations`    | `map[string]string`   | Added to the pod template, for example `sidecar.istio.io/inject` or `linkerd.io/inject`.                                  |
-| `nodeSelector`   | `map[string]string`   | Pins the pods to nodes carrying these labels.                                                                             |
-| `tolerations`    | `[]corev1.Toleration` | Allows the pods onto tainted nodes, for example a GPU pool.                                                               |
-| `affinity`       | `corev1.Affinity`     | Constrains or spreads the pods across nodes. Standard node, pod and anti-affinity shape.                                  |
-| `containers`     | `[]corev1.Container`  | Sidecar containers appended after the operator's own container. Standard Kubernetes container shape.                      |
-| `initContainers` | `[]corev1.Container`  | Init containers that run before the operator's container, or alongside it with `restartPolicy: Always`.                   |
-| `volumes`        | `[]corev1.Volume`     | Volumes added to the pod so the extra containers can mount them.                                                          |
+| Field             | Type                        | Description                                                                                                               |
+| ----------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `labels`          | `map[string]string`         | Added to the pod template, for example to opt into a sidecar injector. Operator-owned labels take precedence - see below. |
+| `annotations`     | `map[string]string`         | Added to the pod template, for example `sidecar.istio.io/inject` or `linkerd.io/inject`.                                  |
+| `nodeSelector`    | `map[string]string`         | Pins the pods to nodes carrying these labels.                                                                             |
+| `tolerations`     | `[]corev1.Toleration`       | Allows the pods onto tainted nodes, for example a GPU pool.                                                               |
+| `affinity`        | `corev1.Affinity`           | Constrains or spreads the pods across nodes. Standard node, pod and anti-affinity shape.                                  |
+| `containers`      | `[]corev1.Container`        | Sidecar containers appended after the operator's own container. Standard Kubernetes container shape.                      |
+| `initContainers`  | `[]corev1.Container`        | Init containers that run before the operator's container, or alongside it with `restartPolicy: Always`.                   |
+| `volumes`         | `[]corev1.Volume`           | Volumes added to the pod so the extra containers can mount them.                                                          |
+| `securityContext` | `corev1.PodSecurityContext` | Replaces the operator's default pod-level security context. See [Security contexts](#security-contexts).                  |
 
 ```yaml
 apiVersion: core.inference-gateway.com/v1alpha1
@@ -817,7 +818,55 @@ spec:
 
 The operator's own container stays first and unchanged, and your `containers` are appended after it. `initContainers` run before it, or alongside it when they set `restartPolicy: Always` (a native Kubernetes sidecar).
 
-Names must not collide with the ones the operator owns - the workload container (`inference-gateway`, `agent` or `mcp`) and the TLS and ConfigMap volumes it mounts. A collision fails reconciliation with an error naming the field and the name, for example `spec.pod.volumes: "tls-certs" is already used by the operator`. Nothing is rolled out - the existing Deployment is left alone and the error shows up in the operator logs.
+Names must not collide with the ones the operator owns - the workload container (`inference-gateway`, `agent` or `mcp`), the `inference-gateway-tmp` scratch volume and the TLS and ConfigMap volumes it mounts. A collision fails reconciliation with an error naming the field and the name, for example `spec.pod.volumes: "tls-certs" is already used by the operator`. Nothing is rolled out - the existing Deployment is left alone and the error shows up in the operator logs.
+
+## Security contexts
+
+The pods the operator creates meet the Kubernetes [restricted Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted) by default. Nothing needs to be set to get them.
+
+| Workload                       | Pod `securityContext`                                                                                          | Workload container `securityContext`                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Gateway`, `Agent`, `MCP`      | `runAsNonRoot: true`, `runAsUser: 65532`, `runAsGroup: 65532`, `seccompProfile: RuntimeDefault`                | `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `readOnlyRootFilesystem: true`      |
+| `Orchestrator` (both runtimes) | `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000`, `fsGroup: 1000`, `seccompProfile: RuntimeDefault` | `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` - the root filesystem stays writable |
+
+Gateway, Agent and MCP pods also get an `emptyDir` volume named `inference-gateway-tmp`, mounted at `/tmp` in the workload container. It is the only writable path. The Orchestrator daemon keeps a writable root filesystem because it writes its config, history and logs under `/home/infer/.infer` and into its working directory. An Orchestrator that boots with [`spec.userData`](#boot-a-computer-with-user-data) still starts as root in its own user namespace to run the script.
+
+The operator's own container sets `readOnlyRootFilesystem: true` as well. It writes nothing to disk.
+
+### Custom images
+
+An image you run in an `Agent` or `MCP` (or a custom gateway image) must:
+
+- Run as a non-root user. The operator sets a numeric UID, so an image whose `USER` is a name (`USER app`) starts as UID `65532` instead of that user.
+- Work as UID `65532` and GID `65532`, or have its UID set through `spec.pod.securityContext` (below).
+- Write only to `/tmp`. Any other write on the root filesystem fails with `read-only file system`.
+- Need no Linux capabilities.
+
+The container-level settings - the read-only root filesystem and the dropped capabilities - have no override yet.
+
+### Run an image under its own UID
+
+`spec.pod.securityContext` replaces the whole pod-level default, so restate `runAsNonRoot` and `seccompProfile` alongside the UID or the pod loses them:
+
+```yaml
+apiVersion: core.inference-gateway.com/v1alpha1
+kind: Agent
+metadata:
+  name: my-agent
+  namespace: inference-gateway
+spec:
+  image: ghcr.io/example/my-agent:latest
+  pod:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+      runAsGroup: 1001
+      fsGroup: 1001
+      seccompProfile:
+        type: RuntimeDefault
+```
+
+The field exists on `Gateway`, `Agent` and `MCP`. `Orchestrator` has no `spec.pod`, so its UID `1000` default cannot be changed.
 
 ## Authentication (OIDC)
 
@@ -1321,7 +1370,7 @@ spec:
 
 **The models are not persisted.** The engine's binary and GGUF weights, about 1.4 GB, are downloaded into the pod's **ephemeral storage** on first use. A restarted or rescheduled pod downloads them again, and requests answer `503` with a `Retry-After` while it does.
 
-**Keep `/home/nonroot` writable.** The gateway image runs as the non-root uid/gid `65532`, so it fits `runAsNonRoot` and the Pod Security Standards "restricted" profile. The local engine caches its assets in `/home/nonroot/.infer`, which must stay writable - with a read-only root filesystem it needs an `emptyDir` at `/home/nonroot`. See [Non-root user](/getting-started/#non-root-user).
+**Keep `/home/nonroot` writable.** The gateway image runs as the non-root uid/gid `65532`, so it fits `runAsNonRoot` and the Pod Security Standards "restricted" profile. The local engine caches its assets in `/home/nonroot/.infer`, which must stay writable - with a read-only root filesystem it needs an `emptyDir` at `/home/nonroot`. See [Non-root user](/getting-started/#non-root-user). The operator runs the gateway container on a read-only root filesystem with only `/tmp` writable (see [Security contexts](#security-contexts)), and `spec.pod` cannot add a mount to the operator's own container, so the local engine cannot cache its assets in an operator-managed gateway yet.
 
 ## Routing (Gateway API)
 
