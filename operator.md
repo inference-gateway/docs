@@ -148,7 +148,7 @@ Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://git
 | Field                                                                                          | Description                                                                                                                                                                                |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `replicas`                                                                                     | Pod count (1-100, default `1`).                                                                                                                                                            |
-| `image`                                                                                        | Container image, default `ghcr.io/inference-gateway/inference-gateway:latest`.                                                                                                             |
+| `image`                                                                                        | Container image, default `ghcr.io/inference-gateway/inference-gateway:0.69.1`. See [Pod security](#pod-security).                                                                          |
 | `environment`                                                                                  | One of `development`, `staging`, `production` (default `production`).                                                                                                                      |
 | `server.port` / `server.host` / `server.timeouts` / `server.tls`                               | HTTP server settings. See [Gateway Server (`spec.server`)](#gateway-server-spec-server).                                                                                                   |
 | `client.tls.{caRef,certificateRef,keyRef}`                                                     | TLS material for outbound provider calls. See [Mutual TLS (`clientCARef` and `spec.client.tls`)](#mutual-tls-clientcaref-and-spec-client-tls).                                             |
@@ -169,6 +169,7 @@ Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://git
 | `serviceAccount.{create,name}`                                                                 | Pod service account.                                                                                                                                                                       |
 | `resources.requests` / `resources.limits`                                                      | CPU and memory.                                                                                                                                                                            |
 | `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod).                                                                                   |
+| `pod.securityContext`                                                                          | Replaces the operator's restricted pod security context. See [Pod security](#pod-security).                                                                                                |
 
 Provider env vars referenced via Secrets follow the standard `valueFrom.secretKeyRef` pattern - see [Configuration](/configuration/) for the full list of variables each provider accepts.
 
@@ -819,6 +820,14 @@ The operator's own container stays first and unchanged, and your `containers` ar
 
 Names must not collide with the ones the operator owns - the workload container (`inference-gateway`, `agent` or `mcp`) and the TLS and ConfigMap volumes it mounts. A collision fails reconciliation with an error naming the field and the name, for example `spec.pod.volumes: "tls-certs" is already used by the operator`. Nothing is rolled out - the existing Deployment is left alone and the error shows up in the operator logs.
 
+### Pod security
+
+Gateway pods run as the image's distroless `nonroot` user under the Pod Security Standards "restricted" profile: `runAsNonRoot: true`, `runAsUser` and `runAsGroup` `65532`, `fsGroup: 65532`, `RuntimeDefault` seccomp, no capabilities and a read-only root filesystem. The operator mounts an `emptyDir` named `inference-gateway-home` at `/home/nonroot` (the image's `HOME`), so the `~/.infer` cache of the local [audio](#audio-spec-audio) and lip-sync engines stays writable.
+
+With `spec.image` unset, the gateway runs `ghcr.io/inference-gateway/inference-gateway:0.69.1`, the first nonroot release. Each operator release pins this default to the latest gateway release. A `Gateway` created under an older CRD keeps the `:latest` default stored in its `spec.image` - set `spec.image` to move it to a pinned release.
+
+`spec.pod.securityContext` replaces the whole pod security context, `fsGroup` included. Keep `runAsUser: 65532` and `fsGroup: 65532` in it so the gateway owns what it writes under `/home/nonroot`.
+
 ## Authentication (OIDC)
 
 `spec.auth` secures the gateway proxy with OpenID Connect. When `enabled` is `true`, the Gateway controller translates the CRD fields into the gateway's `AUTH_*` environment variables, and the gateway validates every request's Bearer token against the issuer's JWKS. For the token flow, Keycloak setup, and how to obtain access tokens, see the [Authentication guide](/authentication/) - this section covers only how the same OIDC contract is expressed on the `Gateway` CR.
@@ -1321,7 +1330,7 @@ spec:
 
 **The models are not persisted.** The engine's binary and GGUF weights, about 1.4 GB, are downloaded into the pod's **ephemeral storage** on first use. A restarted or rescheduled pod downloads them again, and requests answer `503` with a `Retry-After` while it does.
 
-**Keep `/home/nonroot` writable.** The gateway image runs as the non-root uid/gid `65532`, so it fits `runAsNonRoot` and the Pod Security Standards "restricted" profile. The local engine caches its assets in `/home/nonroot/.infer`, which must stay writable - with a read-only root filesystem it needs an `emptyDir` at `/home/nonroot`. See [Non-root user](/getting-started/#non-root-user).
+**The cache lives in `/home/nonroot/.infer`.** The local TTS and lip-sync engines cache their assets there, and the operator keeps it writable with an `emptyDir` at `/home/nonroot` - see [Pod security](#pod-security). A cache volume you mounted under `/root` is no longer used. Move it to `/home/nonroot/.infer` and make it writable by uid `65532`.
 
 ## Routing (Gateway API)
 
