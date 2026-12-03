@@ -1520,6 +1520,37 @@ kubectl get gateway my-gateway -n inference-gateway -o jsonpath='{.status.a2aAge
 
 `Agent`, `MCP`, and `Orchestrator` expose the standard `metav1.Condition` slice plus a boolean `ready`. `Orchestrator` additionally exposes `discoveredAgents[]` and `discoveredAgentCount` when service discovery is enabled, and reports `Ready=False` with reason `GatewayNotFound` when [`spec.gateway.ref`](#linking-the-orchestrator-to-a-gateway) names no `Gateway` in the namespace. See [Observability](/observability/) for end-to-end metrics and tracing setup.
 
+### Operator metrics
+
+The operator serves its own controller-runtime metrics over **HTTPS** on port `9090` through the `operator-inference-gateway-metrics-service` Service in `inference-gateway-system`. Every request needs a bearer token that passes a TokenReview and a SubjectAccessReview for `get` on `/metrics`. Unauthenticated requests get `401`. The install also ships the `operator-allow-metrics-traffic` NetworkPolicy, which only admits traffic to port `9090` from namespaces labelled `metrics: enabled`.
+
+Bind the scraper's ServiceAccount to the `operator-metrics-reader` ClusterRole and label its namespace:
+
+```bash
+kubectl create clusterrolebinding prometheus-operator-metrics \
+  --clusterrole=operator-metrics-reader \
+  --serviceaccount=monitoring:prometheus
+kubectl label namespace monitoring metrics=enabled
+```
+
+Scrape with `scheme: https` and the ServiceAccount token, for example in a `ServiceMonitor` endpoint:
+
+```yaml
+endpoints:
+  - port: https
+    scheme: https
+    path: /metrics
+    bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tlsConfig:
+      insecureSkipVerify: true
+```
+
+The operator serves a self-signed certificate unless you mount one and pass `--metrics-cert-path`, so either skip verification as above or mount a cert-manager issued certificate and verify it.
+
+::: warning Upgrade impact
+Scrapers that read the operator over plain HTTP stop working after upgrade. The Service and container port is now named `https` instead of `http` / `metrics`, so update any scrape config that selects the port by name. Switch scrapers to `https`, give them a token bound to `operator-metrics-reader`, and run them in a namespace labelled `metrics=enabled`. To keep the old plain, unauthenticated HTTP endpoint, pass `--metrics-secure=false` to the operator container and drop the NetworkPolicy if it blocks your scraper.
+:::
+
 ## Cleanup
 
 Delete custom resources before uninstalling the operator so finalizers can run:
