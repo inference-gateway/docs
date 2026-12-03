@@ -148,7 +148,7 @@ Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://git
 | Field                                                                                                          | Description                                                                                                                                                                                |
 | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `replicas`                                                                                                     | Pod count (1-100, default `1`).                                                                                                                                                            |
-| `image`                                                                                                        | Container image, default `ghcr.io/inference-gateway/inference-gateway:latest`.                                                                                                             |
+| `image`                                                                                                        | Container image, default `ghcr.io/inference-gateway/inference-gateway:0.69.1`. See [Pod security](#pod-security).                                                                          |
 | `environment`                                                                                                  | One of `development`, `staging`, `production` (default `production`).                                                                                                                      |
 | `server.port` / `server.host` / `server.timeouts` / `server.tls`                                               | HTTP server settings. See [Gateway Server (`spec.server`)](#gateway-server-spec-server).                                                                                                   |
 | `client.tls.{caRef,certificateRef,keyRef}`                                                                     | TLS material for outbound provider calls. See [Mutual TLS (`clientCARef` and `spec.client.tls`)](#mutual-tls-clientcaref-and-spec-client-tls).                                             |
@@ -818,18 +818,19 @@ spec:
 
 The operator's own container stays first and unchanged, and your `containers` are appended after it. `initContainers` run before it, or alongside it when they set `restartPolicy: Always` (a native Kubernetes sidecar).
 
-Names must not collide with the ones the operator owns - the workload container (`inference-gateway`, `agent` or `mcp`), the `inference-gateway-tmp` scratch volume and the TLS and ConfigMap volumes it mounts. A collision fails reconciliation with an error naming the field and the name, for example `spec.pod.volumes: "tls-certs" is already used by the operator`. Nothing is rolled out - the existing Deployment is left alone and the error shows up in the operator logs.
+Names must not collide with the ones the operator owns - the workload container (`inference-gateway`, `agent` or `mcp`), the `inference-gateway-tmp` scratch volume, the Gateway's `inference-gateway-home` volume and the TLS and ConfigMap volumes it mounts. A collision fails reconciliation with an error naming the field and the name, for example `spec.pod.volumes: "tls-certs" is already used by the operator`. Nothing is rolled out - the existing Deployment is left alone and the error shows up in the operator logs.
 
 ## Security contexts
 
 The pods the operator creates meet the Kubernetes [restricted Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted) by default. Nothing needs to be set to get them.
 
-| Workload                       | Pod `securityContext`                                                                                          | Workload container `securityContext`                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `Gateway`, `Agent`, `MCP`      | `runAsNonRoot: true`, `runAsUser: 65532`, `runAsGroup: 65532`, `seccompProfile: RuntimeDefault`                | `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `readOnlyRootFilesystem: true`      |
-| `Orchestrator` (both runtimes) | `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000`, `fsGroup: 1000`, `seccompProfile: RuntimeDefault` | `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` - the root filesystem stays writable |
+| Workload                       | Pod `securityContext`                                                                                             | Workload container `securityContext`                                                               |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Gateway`                      | `runAsNonRoot: true`, `runAsUser: 65532`, `runAsGroup: 65532`, `fsGroup: 65532`, `seccompProfile: RuntimeDefault` | `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `readOnlyRootFilesystem: true`      |
+| `Agent`, `MCP`                 | `runAsNonRoot: true`, `runAsUser: 65532`, `runAsGroup: 65532`, `seccompProfile: RuntimeDefault`                   | `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `readOnlyRootFilesystem: true`      |
+| `Orchestrator` (both runtimes) | `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000`, `fsGroup: 1000`, `seccompProfile: RuntimeDefault`    | `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` - the root filesystem stays writable |
 
-Gateway, Agent and MCP pods also get an `emptyDir` volume named `inference-gateway-tmp`, mounted at `/tmp` in the workload container. It is the only writable path. The Orchestrator daemon keeps a writable root filesystem because it writes its config, history and logs under `/home/infer/.infer` and into its working directory. An Orchestrator that boots with [`spec.userData`](#boot-a-computer-with-user-data) still starts as root in its own user namespace to run the script.
+Gateway, Agent and MCP pods also get an `emptyDir` volume named `inference-gateway-tmp`, mounted at `/tmp` in the workload container. It is the only writable path, except on the Gateway, which also gets `/home/nonroot` - see [Pod security](#pod-security). The Orchestrator daemon keeps a writable root filesystem because it writes its config, history and logs under `/home/infer/.infer` and into its working directory. An Orchestrator that boots with [`spec.userData`](#boot-a-computer-with-user-data) still starts as root in its own user namespace to run the script.
 
 The operator's own container sets `readOnlyRootFilesystem: true` as well. It writes nothing to disk.
 
@@ -867,6 +868,14 @@ spec:
 ```
 
 The field exists on `Gateway`, `Agent` and `MCP`. `Orchestrator` has no `spec.pod`, so its UID `1000` default cannot be changed.
+
+### Pod security
+
+Gateway pods run as the image's distroless `nonroot` user (uid/gid `65532`) with `fsGroup: 65532`. The operator mounts an `emptyDir` named `inference-gateway-home` at `/home/nonroot` (the image's `HOME`), so the `~/.infer` cache of the local [audio](#audio-spec-audio) and lip-sync engines stays writable.
+
+With `spec.image` unset, the gateway runs `ghcr.io/inference-gateway/inference-gateway:0.69.1`, the first nonroot release. Each operator release pins this default to the latest gateway release. A `Gateway` created under an older CRD keeps the `:latest` default stored in its `spec.image` - set `spec.image` to move it to a pinned release.
+
+`spec.pod.securityContext` replaces the whole pod security context, `fsGroup` included. Keep `runAsUser: 65532` and `fsGroup: 65532` in it so the gateway owns what it writes under `/home/nonroot`.
 
 ## Authentication (OIDC)
 
@@ -1370,7 +1379,7 @@ spec:
 
 **The models are not persisted.** The engine's binary and GGUF weights, about 1.4 GB, are downloaded into the pod's **ephemeral storage** on first use. A restarted or rescheduled pod downloads them again, and requests answer `503` with a `Retry-After` while it does.
 
-**Keep `/home/nonroot` writable.** The gateway image runs as the non-root uid/gid `65532`, so it fits `runAsNonRoot` and the Pod Security Standards "restricted" profile. The local engine caches its assets in `/home/nonroot/.infer`, which must stay writable - with a read-only root filesystem it needs an `emptyDir` at `/home/nonroot`. See [Non-root user](/getting-started/#non-root-user). The operator runs the gateway container on a read-only root filesystem with only `/tmp` writable (see [Security contexts](#security-contexts)), and `spec.pod` cannot add a mount to the operator's own container, so the local engine cannot cache its assets in an operator-managed gateway yet.
+**The cache lives in `/home/nonroot/.infer`.** The local TTS and lip-sync engines cache their assets there, and the operator keeps it writable with an `emptyDir` at `/home/nonroot` - see [Pod security](#pod-security). A cache volume you mounted under `/root` is no longer used. Move it to `/home/nonroot/.infer` and make it writable by uid `65532`.
 
 ## Routing (Gateway API)
 
