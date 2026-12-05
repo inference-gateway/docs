@@ -33,9 +33,11 @@ GET /v1/models
 
 **Query Parameters:**
 
-| Parameter | Type     | Required | Description                                                                                                                                                                                                                                                                             |
-| --------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `include` | `string` |          | Comma-separated list of additional metadata keys to include per model. Supported keys: `context_window`, `pricing`, `modalities`. Unknown keys return `400 Bad Request`. Keys are trimmed and de-duplicated. When omitted, the response is byte-for-byte unchanged (OpenAI-compatible). |
+| Parameter           | Type     | Required | Description                                                                                                                                                                                                                                                                             |
+| ------------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `include`           | `string` |          | Comma-separated list of additional metadata keys to include per model. Supported keys: `context_window`, `pricing`, `modalities`. Unknown keys return `400 Bad Request`. Keys are trimmed and de-duplicated. When omitted, the response is byte-for-byte unchanged (OpenAI-compatible). |
+| `input_modalities`  | `string` |          | Comma-separated modalities a model must accept: `text`, `image`, `audio`, `video` or `decisions`. A model matches when its input modalities contain every listed value. An unknown value returns `400 Bad Request`.                                                                     |
+| `output_modalities` | `string` |          | Comma-separated modalities a model must produce, same values and matching rule as `input_modalities`.                                                                                                                                                                                   |
 
 **Response** (`ListModelsResponse`):
 
@@ -73,6 +75,39 @@ Content-Type: application/json
 ```
 
 The response body conforms to the `ListModelsResponse` schema, where `data` is an array of `Model` objects. Every `id` is namespaced as `<provider>/<model>` - that is the exact string to pass as `model` in a request.
+
+**Filtering by modality.** `input_modalities` and `output_modalities` keep only the models whose modalities (from the community [models.dev](https://models.dev) tables) contain every listed value. They combine with `provider` and are independent of `include`: the filter works without `include=modalities`, and the response still omits the `modalities` field unless you ask for it. Models the community tables do not know have unknown modalities - they are listed when no filter is set and matched by no filter. A client learns what a gateway serves from this list instead of probing gated routes for `404`s:
+
+```bash
+curl "http://localhost:8080/v1/models?input_modalities=audio&output_modalities=text"
+```
+
+```http
+Status: 200 OK
+Content-Type: application/json
+
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "local/whisper-tiny",
+      "object": "model",
+      "created": 1741879542,
+      "owned_by": "inference-gateway",
+      "served_by": "local"
+    },
+    {
+      "id": "groq/whisper-large-v3",
+      "object": "model",
+      "created": 1741879542,
+      "owned_by": "groq",
+      "served_by": "groq"
+    }
+  ]
+}
+```
+
+**The `local` provider.** `local` is the gateway itself - never configured, no API key or URL. Its built-in engines appear as models with `served_by: local` and `owned_by: inference-gateway`, each only while its gate is on: [`local/whisper-tiny`](#transcription-local-whisper-tiny) (audio to text, `TRANSCRIPTIONS_ENABLED`), [`local/qwen3-tts`](#local-speech-engine-local-qwen3-tts) (text to audio, `AUDIO_ENABLED`) and `local/musetalk` (audio and image to video, `VIDEOS_ENABLED`). `GET /v1/models?provider=local` lists only the engines.
 
 **Examples with `include`:**
 
@@ -259,20 +294,22 @@ Content-Type: application/json
 
 ### List Provider Models
 
-Get a list of available models for a specific provider. The `include` parameter can be combined with `provider`.
+Get a list of available models for a specific provider. The `include`, `input_modalities` and `output_modalities` parameters can be combined with `provider`.
 
 ```http
 GET /v1/models?provider={provider}
 ```
 
-where `{provider}` is one of: `openai`, `anthropic`, `cohere`, `groq`, `cloudflare`, `ollama`, `ollama_cloud`, `google`, `deepseek`, `mistral`, `minimax`, `moonshot`, `nvidia`, `llamacpp`, `zai`, `elevenlabs`.
+where `{provider}` is one of: `openai`, `anthropic`, `cohere`, `groq`, `cloudflare`, `ollama`, `ollama_cloud`, `google`, `deepseek`, `mistral`, `minimax`, `moonshot`, `nvidia`, `llamacpp`, `zai`, `elevenlabs`, `mirelo`, or `local` for the gateway's own [built-in engines](#list-all-models).
 
 **Query Parameters:**
 
-| Parameter  | Type     | Required | Description                                                                                |
-| ---------- | -------- | -------- | ------------------------------------------------------------------------------------------ |
-| `provider` | `string` |          | Filter models by provider                                                                  |
-| `include`  | `string` |          | Comma-separated list of additional metadata keys (see [List All Models](#list-all-models)) |
+| Parameter           | Type     | Required | Description                                                                                 |
+| ------------------- | -------- | -------- | ------------------------------------------------------------------------------------------- |
+| `provider`          | `string` |          | Filter models by provider                                                                   |
+| `include`           | `string` |          | Comma-separated list of additional metadata keys (see [List All Models](#list-all-models))  |
+| `input_modalities`  | `string` |          | Comma-separated modalities the model must accept (see [List All Models](#list-all-models))  |
+| `output_modalities` | `string` |          | Comma-separated modalities the model must produce (see [List All Models](#list-all-models)) |
 
 **Example:**
 
@@ -1020,7 +1057,7 @@ With `AUDIO_LOCAL_AUTO_DOWNLOAD=false` the gateway never downloads anything and 
 
 #### Transcription (`local/whisper-tiny`)
 
-`POST /v1/audio/transcriptions` turns speech into text. It mirrors OpenAI's `createTranscription`: a `multipart/form-data` body in, a JSON or plain-text transcript out. It is served by a built-in local engine under the reserved model id `local/whisper-tiny` - whisper.cpp's `whisper-cli` with the `ggml-tiny.bin` weights - so no provider or API key is involved. The endpoint needs `TRANSCRIPTIONS_ENABLED=true` and returns `404 Not Found` while it is `false`. It is independent of `AUDIO_ENABLED`, so turning transcription on never pulls the speech synthesis models.
+`POST /v1/audio/transcriptions` turns speech into text. It mirrors OpenAI's `createTranscription`: a `multipart/form-data` body in, a JSON or plain-text transcript out. It is served by a built-in local engine under the reserved model id `local/whisper-tiny` - whisper.cpp's `whisper-cli` with the `ggml-tiny.bin` weights - so no provider or API key is involved. The endpoint needs `TRANSCRIPTIONS_ENABLED=true` and returns `404 Not Found` while it is `false`. It is independent of `AUDIO_ENABLED`, so turning transcription on never pulls the speech synthesis models. While it is on, `GET /v1/models?input_modalities=audio&output_modalities=text` lists `local/whisper-tiny`, so a client can [discover](#list-all-models) transcription instead of probing for a `404`.
 
 ```http
 POST /v1/audio/transcriptions?provider={provider}

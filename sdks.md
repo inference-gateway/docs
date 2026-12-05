@@ -555,7 +555,7 @@ The keyword arguments `language`, `prompt`, `response_format`, `temperature`, `t
 
 ### Models, tools, and health
 
-`list_models` returns every model across configured providers, or a single provider's catalog when you pass `provider=`. `mcp_jsonrpc(method, params=None, request_id=1, client_info=None)` calls the gateway's MCP endpoint (`POST /mcp`) - use `tools/list` to discover tools and `tools/call` to run one. It requires MCP to be exposed (`MCP_ENABLED=true` and `MCP_EXPOSE=true`), otherwise the call raises `InferenceGatewayAPIError`. The endpoint lives at the root, so a `/v1` suffix on the base URL is stripped for you, and the `params._meta` block and MCP headers the protocol requires are filled in automatically. `get_mcp_protected_resource_metadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `health_check` probes the gateway's root `/health` endpoint (a root-level route, so the `/v1` suffix on the base URL is stripped) and returns a `bool` - it swallows transport errors and returns `False` rather than raising.
+`list_models` returns every model across configured providers, or a single provider's catalog when you pass `provider=`. `input_modalities=` and `output_modalities=` narrow it to the models that accept and produce those modalities - see [List All Models](/api-reference/#list-all-models) for the matching rule. `mcp_jsonrpc(method, params=None, request_id=1, client_info=None)` calls the gateway's MCP endpoint (`POST /mcp`) - use `tools/list` to discover tools and `tools/call` to run one. It requires MCP to be exposed (`MCP_ENABLED=true` and `MCP_EXPOSE=true`), otherwise the call raises `InferenceGatewayAPIError`. The endpoint lives at the root, so a `/v1` suffix on the base URL is stripped for you, and the `params._meta` block and MCP headers the protocol requires are filled in automatically. `get_mcp_protected_resource_metadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `health_check` probes the gateway's root `/health` endpoint (a root-level route, so the `/v1` suffix on the base URL is stripped) and returns a `bool` - it swallows transport errors and returns `False` rather than raising.
 
 ```python
 from inference_gateway import InferenceGatewayClient
@@ -574,6 +574,11 @@ for model in models.data:
 # Narrow the listing to a single provider.
 openai_models = client.list_models(provider='openai')
 nvidia_models = client.list_models(provider='nvidia')
+
+# Discover the built-in models that transcribe audio to text.
+transcribers = client.list_models(
+    provider='local', input_modalities=['audio'], output_modalities=['text']
+)
 
 # MCP tools (requires MCP exposed on the gateway).
 response = client.mcp_jsonrpc('tools/list')
@@ -1106,10 +1111,10 @@ console.log(transcription.text);
 
 ### Models, tools, and health
 
-`listModels(provider?, include?)` returns every model across configured providers, or a single provider's catalog when you pass a `Provider`. The optional `include` array requests additional per-model metadata - pass `'context_window'` to populate `model.context_window`, `'pricing'` for pricing data, or both. `mcpJsonRpc(request)` calls the gateway's MCP endpoint (`POST /mcp`) with a `SchemaMcpjsonrpcRequest` - `tools/list` to discover tools, `tools/call` to run one - and only resolves when MCP is exposed on the gateway. An un-exposed gateway answers `403 Forbidden`. The endpoint lives at the root, so the `/v1` suffix is stripped from the base URL for you, and the `params._meta` entries and MCP headers the protocol requires are derived from the request. JSON-RPC-level failures come back as an `error` envelope rather than throwing. `getMCPProtectedResourceMetadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `healthCheck` probes the gateway's root `/health` endpoint and resolves to a boolean rather than throwing: `true` on a 2xx response, `false` for any non-2xx status - a 502 or 503 from an ingress in front of a stopped gateway, or a 404 from a misconfigured baseURL - or when the request fails at the network level.
+`listModels(provider?, include?, filters?)` returns every model across configured providers, or a single provider's catalog when you pass a `Provider`. The optional `include` array requests additional per-model metadata - pass `'context_window'` to populate `model.context_window`, `'pricing'` for pricing data, or both. The third argument narrows the listing by modality with `inputModalities` and `outputModalities` - see [List All Models](/api-reference/#list-all-models) for the matching rule. `mcpJsonRpc(request)` calls the gateway's MCP endpoint (`POST /mcp`) with a `SchemaMcpjsonrpcRequest` - `tools/list` to discover tools, `tools/call` to run one - and only resolves when MCP is exposed on the gateway. An un-exposed gateway answers `403 Forbidden`. The endpoint lives at the root, so the `/v1` suffix is stripped from the base URL for you, and the `params._meta` entries and MCP headers the protocol requires are derived from the request. JSON-RPC-level failures come back as an `error` envelope rather than throwing. `getMCPProtectedResourceMetadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `healthCheck` probes the gateway's root `/health` endpoint and resolves to a boolean rather than throwing: `true` on a 2xx response, `false` for any non-2xx status - a 502 or 503 from an ingress in front of a stopped gateway, or a 404 from a misconfigured baseURL - or when the request fails at the network level.
 
 ```typescript
-import { InferenceGatewayClient, Provider } from '@inference-gateway/sdk';
+import { InferenceGatewayClient, Modality, Provider } from '@inference-gateway/sdk';
 
 const client = new InferenceGatewayClient({
   baseURL: 'http://localhost:8080/v1',
@@ -1129,6 +1134,12 @@ for (const model of models.data) {
 // Narrow the listing to a single provider.
 const openaiModels = await client.listModels(Provider.openai);
 const nvidiaModels = await client.listModels(Provider.nvidia);
+
+// Discover the built-in models that transcribe audio to text.
+const transcribers = await client.listModels(Provider.local, undefined, {
+  inputModalities: [Modality.audio],
+  outputModalities: [Modality.text],
+});
 
 // Request context_window metadata for every model.
 const detailedModels = await client.listModels(undefined, ['context_window']);
@@ -1740,7 +1751,7 @@ A runnable example lives at [sdk/examples/transcription](https://github.com/infe
 
 ### Models, tools, and health
 
-`ListModels` returns every model across all configured providers, while `ListProviderModels` scopes the listing to a single `Provider`. `MCPJSONRPC` calls the gateway's MCP endpoint (`POST /mcp`) - build the request with `sdk.NewMCPJSONRPCRequest(id, method, params)` using `sdk.ToolsList` to discover tools or `sdk.ToolsCall` to run one - and requires MCP to be exposed (`MCP_ENABLED=true` and `MCP_EXPOSE=true`). Otherwise it returns an error. JSON-RPC-level failures arrive in the envelope's `Error` field rather than as a Go error, and the `_meta` block and MCP headers the protocol requires are derived from the request. `GetMCPProtectedResourceMetadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. Unlike the other SDKs, Go's `HealthCheck` returns an `error` rather than a `bool` - it probes the gateway's root `/health` endpoint and returns `nil` when the gateway is healthy.
+`ListModels` returns every model across all configured providers, while `ListProviderModels` scopes the listing to a single `Provider`. `ListModelsWithParams` takes a `ListModelsParams` with `Provider`, `Include`, `InputModalities` and `OutputModalities` for a listing narrowed by modality - see [List All Models](/api-reference/#list-all-models) for the matching rule. `MCPJSONRPC` calls the gateway's MCP endpoint (`POST /mcp`) - build the request with `sdk.NewMCPJSONRPCRequest(id, method, params)` using `sdk.ToolsList` to discover tools or `sdk.ToolsCall` to run one - and requires MCP to be exposed (`MCP_ENABLED=true` and `MCP_EXPOSE=true`). Otherwise it returns an error. JSON-RPC-level failures arrive in the envelope's `Error` field rather than as a Go error, and the `_meta` block and MCP headers the protocol requires are derived from the request. `GetMCPProtectedResourceMetadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. Unlike the other SDKs, Go's `HealthCheck` returns an `error` rather than a `bool` - it probes the gateway's root `/health` endpoint and returns `nil` when the gateway is healthy.
 
 ```go
 client := sdk.NewClient(&sdk.ClientOptions{
@@ -1775,6 +1786,16 @@ if err != nil {
     log.Fatalf("list provider models: %v", err)
 }
 fmt.Printf("provider: %s\n", *nvidiaModels.Provider)
+
+// Discover the built-in models that transcribe audio to text.
+local, audio, text := sdk.Local, []sdk.Modality{sdk.ModalityAudio}, []sdk.Modality{sdk.ModalityText}
+transcribers, err := client.ListModelsWithParams(ctx, sdk.ListModelsParams{Provider: &local, InputModalities: &audio, OutputModalities: &text})
+if err != nil {
+    log.Fatalf("list transcribers: %v", err)
+}
+for _, model := range transcribers.Data {
+    fmt.Printf("transcriber: %s\n", model.ID)
+}
 
 // MCP tools (requires MCP exposed on the gateway).
 listReq, err := sdk.NewMCPJSONRPCRequest(1, sdk.ToolsList, nil)
@@ -2544,12 +2565,12 @@ A runnable example lives at [rust-sdk/examples/transcription](https://github.com
 
 ### Models, tools, and health
 
-The `InferenceGatewayAPI` trait also exposes discovery and health probes. `list_models` returns every model across all configured providers, while `list_models_by_provider` scopes the listing to one `Provider`. `mcp_json_rpc` calls the gateway's MCP endpoint (`POST /mcp`) - build the envelope with `McpjsonrpcRequest::tools_list`, `McpjsonrpcRequest::tools_call` or `McpjsonrpcRequest::server_discover`, which fill in the `_meta` block, and the MCP headers are derived from it. It requires MCP to be exposed on the gateway - an un-exposed gateway answers `403 Forbidden` (`GatewayError::Forbidden`) - and JSON-RPC-level failures come back with `McpjsonrpcResponse::error` set rather than as a `GatewayError`. `mcp_protected_resource_metadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `health_check` resolves to a `bool` and probes the gateway's root `/health` endpoint rather than the versioned API path.
+The `InferenceGatewayAPI` trait also exposes discovery and health probes. `list_models` returns every model across all configured providers, while `list_models_by_provider` scopes the listing to one `Provider`. `list_models_filtered(provider, input_modalities, output_modalities)` narrows the listing by modality - see [List All Models](/api-reference/#list-all-models) for the matching rule. `mcp_json_rpc` calls the gateway's MCP endpoint (`POST /mcp`) - build the envelope with `McpjsonrpcRequest::tools_list`, `McpjsonrpcRequest::tools_call` or `McpjsonrpcRequest::server_discover`, which fill in the `_meta` block, and the MCP headers are derived from it. It requires MCP to be exposed on the gateway - an un-exposed gateway answers `403 Forbidden` (`GatewayError::Forbidden`) - and JSON-RPC-level failures come back with `McpjsonrpcResponse::error` set rather than as a `GatewayError`. `mcp_protected_resource_metadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `health_check` resolves to a `bool` and probes the gateway's root `/health` endpoint rather than the versioned API path.
 
 ```rust
 use inference_gateway_sdk::{
     GatewayError, InferenceGatewayAPI, InferenceGatewayClient, ListModelsResponse,
-    McpjsonrpcRequest, Provider,
+    McpjsonrpcRequest, Modality, Provider,
 };
 use serde_json::json;
 
@@ -2572,6 +2593,14 @@ async fn main() -> Result<(), GatewayError> {
     // Narrow the listing to a single provider.
     let groq: ListModelsResponse = client.list_models_by_provider(Provider::Groq).await?;
     println!("provider: {:?}", groq.provider);
+
+    // Discover the built-in models that transcribe audio to text.
+    let transcribers: ListModelsResponse = client
+        .list_models_filtered(Some(Provider::Local), &[Modality::Audio], &[Modality::Text])
+        .await?;
+    for model in transcribers.data {
+        println!("transcriber: {}", model.id);
+    }
 
     // MCP tools (requires MCP exposed on the gateway).
     let listed = client
