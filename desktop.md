@@ -1455,7 +1455,7 @@ Connects, disconnects and routing errors are logged to [`~/.infer/logs/daemon-<d
 
 ## Voice input
 
-Click the microphone icon in the chat composer and speak - your speech is transcribed locally and inserted into the message box. Unlike the [CLI speech-to-text](/cli/#speech-to-text), the desktop app sets everything up for you: no Homebrew, no manual `whisper-cpp` install.
+Click the microphone icon in the chat composer and speak - your speech is transcribed locally and inserted into the message box. Unlike the [CLI speech-to-text](/cli/#speech-to-text), which transcribes through the gateway, the desktop app runs whisper itself and sets everything up for you.
 
 On first use a one-time prompt asks to download voice support (~75 MB). On approval the app downloads a prebuilt `whisper-cli` binary and the `ggml-tiny.bin` model with a progress indicator, then starts recording. Later use skips the download.
 

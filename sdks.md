@@ -541,6 +541,18 @@ with open('thunder.mp3', 'wb') as f:
 
 See the [sound effects](/api-reference/#sound-effects) and [music](/api-reference/#music) references for the endpoint-level details.
 
+### Transcription
+
+`create_transcription(file, model, ...)` is the reverse of `create_speech`: it uploads audio as `multipart/form-data` to [`POST /v1/audio/transcriptions`](/api-reference/#transcription-local-whisper-tiny) and returns a `CreateTranscriptionResponseJson` (a `CreateTranscriptionResponseVerboseJson` for `response_format='verbose_json'`), or the plain string for `text`, `srt` and `vtt`. `file` is bytes, a file-like object or a `(filename, fileobj)` tuple. The gateway must run with `TRANSCRIPTIONS_ENABLED=true` (otherwise every call fails with `404`), and the built-in `local/whisper-tiny` engine is the only model today - a provider model answers `400`.
+
+```python
+with open('speech.wav', 'rb') as f:
+    transcription = client.create_transcription(f, model='local/whisper-tiny')
+print(transcription.text)
+```
+
+The keyword arguments `language`, `prompt`, `response_format`, `temperature`, `timestamp_granularities` and `provider` mirror the endpoint's form fields and are omitted from the request when left at `None`.
+
 ### Models, tools, and health
 
 `list_models` returns every model across configured providers, or a single provider's catalog when you pass `provider=`. `mcp_jsonrpc(method, params=None, request_id=1, client_info=None)` calls the gateway's MCP endpoint (`POST /mcp`) - use `tools/list` to discover tools and `tools/call` to run one. It requires MCP to be exposed (`MCP_ENABLED=true` and `MCP_EXPOSE=true`), otherwise the call raises `InferenceGatewayAPIError`. The endpoint lives at the root, so a `/v1` suffix on the base URL is stripped for you, and the `params._meta` block and MCP headers the protocol requires are filled in automatically. `get_mcp_protected_resource_metadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `health_check` probes the gateway's root `/health` endpoint (a root-level route, so the `/v1` suffix on the base URL is stripped) and returns a `bool` - it swallows transport errors and returns `False` rather than raising.
@@ -1077,6 +1089,20 @@ await writeFile('track.mp3', Buffer.from(await music.arrayBuffer()));
 ```
 
 The request bodies are `SchemaCreateSfxRequest` and `SchemaCreateMusicRequest`. Their fields are listed in the [sound effects](/api-reference/#sound-effects) and [music](/api-reference/#music) reference.
+
+### Transcription
+
+`createTranscription(request, provider?)` goes the other way: it uploads an audio `Blob` as `multipart/form-data` to [`POST /v1/audio/transcriptions`](/api-reference/#transcription-local-whisper-tiny) and resolves to the transcription object, or to plain text for the `text`, `srt` and `vtt` formats. The gateway must run with `TRANSCRIPTIONS_ENABLED=true` (otherwise every call fails with `404`), and the built-in `local/whisper-tiny` engine is the only model today - a provider model answers `400`.
+
+```typescript
+import { readFile } from 'node:fs/promises';
+
+const transcription = await client.createTranscription({
+  file: new Blob([await readFile('speech.wav')], { type: 'audio/wav' }),
+  model: 'local/whisper-tiny',
+});
+console.log(transcription.text);
+```
 
 ### Models, tools, and health
 
@@ -1690,6 +1716,27 @@ The `CreateMusicRequest` fields:
 | `DurationSeconds` | `*float32`                          | Length of the clip. Omit to let the provider pick a length that fits the prompt.                                                                           |
 | `Instrumental`    | `*bool`                             | Guarantee the generated clip has no vocals.                                                                                                                |
 | `ResponseFormat`  | `*CreateMusicRequestResponseFormat` | Audio format: `sdk.CreateMusicRequestResponseFormatMp3` (default), `...Opus`, `...Aac`, `...Flac`, or `...Pcm`. There is no `wav` option on this endpoint. |
+
+### Transcription
+
+`CreateTranscription(ctx, provider, CreateTranscriptionRequest) (*CreateTranscriptionResponseVerboseJSON, error)` uploads an audio file as `multipart/form-data` to [`POST /v1/audio/transcriptions`](/api-reference/#transcription-local-whisper-tiny). `json` and `verbose_json` responses are decoded into the result, and `text`, `srt` and `vtt` land in its `Text` field. Pass an empty `Provider` to let the gateway route from the model prefix. The gateway must run with `TRANSCRIPTIONS_ENABLED=true` (otherwise every call fails with `404`), and the built-in `local/whisper-tiny` engine is the only model today - a provider model answers `400`.
+
+```go
+import openapi_types "github.com/oapi-codegen/runtime/types"
+
+var file openapi_types.File
+file.InitFromBytes(wavBytes, "speech.wav")
+result, err := client.CreateTranscription(ctx, "", sdk.CreateTranscriptionRequest{
+    File:  file,
+    Model: "local/whisper-tiny",
+})
+if err != nil {
+    log.Fatalf("Error: %v", err)
+}
+fmt.Println(result.Text)
+```
+
+A runnable example lives at [sdk/examples/transcription](https://github.com/inference-gateway/sdk/tree/main/examples/transcription).
 
 ### Models, tools, and health
 
@@ -2456,6 +2503,44 @@ async fn main() -> Result<(), GatewayError> {
 ```
 
 `loop_` carries the request's `loop` field, renamed because `loop` is a Rust keyword. The optional fields take `None` for the provider default. See the [sound effects](/api-reference/#sound-effects) and [music](/api-reference/#music) field tables for the accepted ranges and formats.
+
+### Transcription
+
+`create_transcription(provider, file_name, audio, request) -> Result<Transcription, GatewayError>` uploads the audio bytes as `multipart/form-data` to [`POST /v1/audio/transcriptions`](/api-reference/#transcription-local-whisper-tiny). `file_name` names the upload and the bytes carry it, so `request.file` stays empty. The gateway must run with `TRANSCRIPTIONS_ENABLED=true` (otherwise every call fails with `404`), and the built-in `local/whisper-tiny` engine is the only model today - a provider model resolves to `GatewayError::BadRequest`.
+
+```rust
+use inference_gateway_sdk::{
+    CreateTranscriptionRequest, CreateTranscriptionRequestResponseFormat, GatewayError,
+    InferenceGatewayAPI, InferenceGatewayClient,
+};
+
+#[tokio::main]
+async fn main() -> Result<(), GatewayError> {
+    let client = InferenceGatewayClient::new_default();
+    let audio = std::fs::read("speech.wav").map_err(|e| GatewayError::Other(Box::new(e)))?;
+
+    let transcription = client
+        .create_transcription(
+            None,
+            "speech.wav",
+            audio,
+            CreateTranscriptionRequest {
+                file: String::new(),
+                language: None,
+                model: "local/whisper-tiny".to_string(),
+                prompt: None,
+                response_format: CreateTranscriptionRequestResponseFormat::Json,
+                temperature: 0.0,
+                timestamp_granularities: vec![],
+            },
+        )
+        .await?;
+    println!("{}", transcription.text);
+    Ok(())
+}
+```
+
+A runnable example lives at [rust-sdk/examples/transcription](https://github.com/inference-gateway/rust-sdk/tree/main/examples/transcription).
 
 ### Models, tools, and health
 

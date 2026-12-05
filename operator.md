@@ -166,6 +166,7 @@ Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://git
 | `hpa.{enabled,config}`                                                                                         | Wraps a `HorizontalPodAutoscalerSpec`. See the [Kubernetes HPA docs](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/) for the `metrics[]` and `behavior` shape. |
 | `guardrails.{enabled,failMode,externalUrl,externalTimeout,configMapRef}`                                       | OPA/Rego policy enforcement. See [Guardrails (`spec.guardrails`)](#guardrails-spec-guardrails).                                                                                            |
 | `audio.enabled`                                                                                                | Serve the gateway's Audio API (`AUDIO_ENABLED`, default `false`). See [Audio (`spec.audio`)](#audio-spec-audio).                                                                           |
+| `transcriptions.enabled`                                                                                       | Serve the gateway's Transcriptions API (`TRANSCRIPTIONS_ENABLED`, default `false`). See [Transcriptions (`spec.transcriptions`)](#transcriptions-spec-transcriptions).                     |
 | `serviceAccount.{create,name}`                                                                                 | Pod service account.                                                                                                                                                                       |
 | `resources.requests` / `resources.limits`                                                                      | CPU and memory.                                                                                                                                                                            |
 | `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity,securityContext}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod).                                                                                   |
@@ -871,7 +872,7 @@ The field exists on `Gateway`, `Agent` and `MCP`. `Orchestrator` has no `spec.po
 
 ### Pod security
 
-Gateway pods run as the image's distroless `nonroot` user (uid/gid `65532`) with `fsGroup: 65532`. The operator mounts an `emptyDir` named `inference-gateway-home` at `/home/nonroot` (the image's `HOME`), so the `~/.infer` cache of the local [audio](#audio-spec-audio) and lip-sync engines stays writable.
+Gateway pods run as the image's distroless `nonroot` user (uid/gid `65532`) with `fsGroup: 65532`. The operator mounts an `emptyDir` named `inference-gateway-home` at `/home/nonroot` (the image's `HOME`), so the `~/.infer` cache of the local [audio](#audio-spec-audio), [transcription](#transcriptions-spec-transcriptions) and lip-sync engines stays writable.
 
 With `spec.image` unset, the gateway runs `ghcr.io/inference-gateway/inference-gateway:0.69.1`, the first nonroot release. Each operator release pins this default to the latest gateway release. A `Gateway` created under an older CRD keeps the `:latest` default stored in its `spec.image` - set `spec.image` to move it to a pinned release.
 
@@ -1380,6 +1381,29 @@ spec:
 **The models are not persisted.** The engine's binary and GGUF weights, about 1.4 GB, are downloaded into the pod's **ephemeral storage** on first use. A restarted or rescheduled pod downloads them again, and requests answer `503` with a `Retry-After` while it does.
 
 **The cache lives in `/home/nonroot/.infer`.** The local TTS and lip-sync engines cache their assets there, and the operator keeps it writable with an `emptyDir` at `/home/nonroot` - see [Pod security](#pod-security). A cache volume you mounted under `/root` is no longer used. Move it to `/home/nonroot/.infer` and make it writable by uid `65532`.
+
+## Transcriptions (`spec.transcriptions`)
+
+`spec.transcriptions` turns on the gateway's [Transcriptions API](/api-reference/#transcription-local-whisper-tiny) - `POST /v1/audio/transcriptions`, served by the built-in `local/whisper-tiny` whisper.cpp engine inside the gateway pod. It is independent of [`spec.audio`](#audio-spec-audio): turning it on downloads only the whisper binary and model, about 80 MB, and never the speech synthesis models.
+
+| Field     | Maps to                  | Description                                                                                                                           |
+| --------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled` | `TRANSCRIPTIONS_ENABLED` | Serve the Transcriptions API (default `false`). When `true`, the operator sets `TRANSCRIPTIONS_ENABLED=true` on the gateway container |
+
+```yaml
+apiVersion: core.inference-gateway.com/v1alpha1
+kind: Gateway
+metadata:
+  name: my-gateway
+  namespace: inference-gateway
+spec:
+  transcriptions:
+    enabled: true
+```
+
+`spec.transcriptions` needs the operator at **v0.39.0 or newer**. An older one does not know the field, so the API server drops it and the Transcriptions API stays off.
+
+**The assets are not persisted.** `whisper-cli` and `ggml-tiny.bin` land in `/home/nonroot/.infer`, the pod's writable home kept by the `emptyDir` described under [Pod security](#pod-security). A restarted or rescheduled pod downloads them again, and requests answer `503` with a `Retry-After` while it does.
 
 ## Routing (Gateway API)
 

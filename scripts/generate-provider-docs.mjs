@@ -62,8 +62,8 @@ export function extractProviderModel(schemaText) {
     );
   }
   const configs = provider['x-provider-configs'];
-  const enumIds = provider.enum ?? [];
-  return { enumIds: enumIds.length ? enumIds : Object.keys(configs), configs };
+  const configurable = (provider.enum ?? []).filter((id) => id in configs);
+  return { enumIds: configurable.length ? configurable : Object.keys(configs), configs };
 }
 
 function camelCase(id) {
