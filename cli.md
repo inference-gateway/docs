@@ -1460,7 +1460,7 @@ workspaces:
 
 In `standard` mode the Gateway and its Secret are owned by **every** session's Orchestrator, so they are garbage-collected with the last session. Without `gateway_env` no gateway is deployed at all and the pod calls whatever `INFER_GATEWAY_URL` names.
 
-**The Audio API follows the workspace's `env`.** In `standard` mode the shared Gateway serves [`/v1/audio/speech`](/api-reference/#audio-api) and its siblings when a workspace's `env` sets `INFER_TEXT_TO_SPEECH_ENABLED`, `INFER_TEXT_TO_MUSIC_ENABLED` or `INFER_TEXT_TO_SFX_ENABLED` to `true`. Workspaces on one cluster share that Gateway, so one of them asking is enough. The Gateway then gets [`spec.audio.enabled: true`](/operator/#audio-spec-audio) and a memory limit of **16Gi**, because the local speech engine held 11.5 GiB with two sentences at once when measured. It needs the operator at **v0.37.0 or newer** - an older one has no `spec.audio`, drops the field, and speech answers `404`. The engine's 1.4 GB of models lives in the pod's ephemeral storage, so it downloads again each time the Gateway comes back from having no pod.
+**The Audio API follows the workspace's `env`.** In `standard` mode the shared Gateway serves [`/v1/audio/speech`](/api-reference/#audio-api) and its siblings when a workspace's `env` sets `INFER_TEXT_TO_SPEECH_ENABLED`, `INFER_TEXT_TO_MUSIC_ENABLED` or `INFER_TEXT_TO_SFX_ENABLED` to `true`. Workspaces on one cluster share that Gateway, so one of them asking is enough. The Gateway then gets [`spec.audio.enabled: true`](/operator/#audio-spec-audio) and a memory limit of **16Gi**, because the local speech engine held 11.5 GiB with two sentences at once when measured. It needs the operator at **v0.37.0 or newer** - an older one has no `spec.audio`, drops the field, and speech answers `404`. The engine's 1.4 GB of models lives in the pod's ephemeral storage, so it downloads again each time the Gateway comes back from having no pod. The Transcriptions API follows the same rule: a workspace whose `env` sets `INFER_TRANSCRIBE_ENABLED` or `INFER_SPEECH_TO_TEXT_ENABLED` gets [`spec.transcriptions.enabled: true`](/operator/#transcriptions-spec-transcriptions) on the Gateway. That needs the operator at **v0.39.0 or newer**, and the CLI refuses to create the workspace on an older one.
 
 Use `gateway_env` for credentials only the model calls need, and `forward_env` for credentials the **agent itself** needs - a `GITHUB_TOKEN` it pushes with, for example. `forward_env` values never land in a Kubernetes object, but the agent can read them, which is exactly why provider keys belong under `gateway_env`.
 
@@ -3152,6 +3152,29 @@ text_to_speech:
 
 See [Text-to-Speech](#text-to-speech) for the full configuration reference, the gateway's Audio API gate, and voice-cloning guidance.
 
+#### Transcribe Tool
+
+Transcribe what is said in an audio file and return the text. The audio goes to the gateway's [transcription API](/api-reference/#transcription-local-whisper-tiny) (`POST /v1/audio/transcriptions`) with `transcribe.model` - `local/whisper-tiny` by default, the gateway's built-in whisper.cpp engine, so no provider key is needed and nothing leaves the machine the gateway runs on. **Disabled by default** - while `transcribe.enabled` is `false`, the tool definition is not sent to the LLM at all.
+
+**Parameters:**
+
+- `audio` (required): Path of a `.flac`, `.mp3`, `.ogg` or `.wav` file inside the working directory
+- `words` (optional): `true` to time each word as well as each segment
+- `output_path` (optional): Path of a `.json` file inside the working directory to save the transcript to - `language`, `duration`, `text`, `segments[]` (`id`, `start`, `end`, `text`) and `words[]` (`word`, `start`, `end`), all times in seconds
+
+**Configuration:**
+
+```yaml
+transcribe:
+  enabled: true
+  # model: local/whisper-tiny # gateway model id
+  require_approval: false # optional. Unset = no approval
+```
+
+Every key also has an `INFER_TRANSCRIBE_`-prefixed environment variable (`INFER_TRANSCRIBE_ENABLED`, `INFER_TRANSCRIBE_MODEL`, `INFER_TRANSCRIBE_REQUIRE_APPROVAL`) that takes precedence over the config file.
+
+**Gateway requirements:** the gateway must run with [`TRANSCRIPTIONS_ENABLED=true`](/configuration/) (gateway v0.70.0 or newer). The CLI-managed local gateway is started with it automatically while `transcribe.enabled` or `speech_to_text.enabled` is on, and an already-running instance without the Transcriptions API is restarted. Point the CLI at an externally managed gateway and you set `TRANSCRIPTIONS_ENABLED=true` there yourself. The same route serves [`/voice` and Telegram voice notes](#speech-to-text).
+
 #### TextToMusic Tool
 
 Compose a music clip from a text prompt and save it as an MP3 file. The chat model calls the tool when the user asks for background music, a loop, or a jingle. Generation goes through the gateway's Music API (`POST /v1/audio/music`) using the configured `provider/model` - the CLI holds no provider key, the gateway does, so requests show up in gateway logs and traces. **Disabled by default** - while `text_to_music.enabled` is `false`, the tool definition is not sent to the LLM at all.
@@ -4132,7 +4155,7 @@ Install the binary on `PATH` (or reference it by a path relative to the manifest
 - No prefix: the tool is `TakeScreenshot`, not `MCP_<server>_TakeScreenshot`.
 - Per-tool `modes` and `require_approval`. MCP tools are hidden in plan mode and use the global approval setting.
 
-`~/.infer/tools/` is yours. It is unrelated to `~/.infer/bin/tools/`, which `infer binaries` owns and fills with the prebuilt helper programs the CLI itself uses (ffmpeg, whisper-cli, llama-tts).
+`~/.infer/tools/` is yours. It is unrelated to `~/.infer/bin/tools/`, which `infer binaries` owns and fills with the prebuilt helper programs the CLI itself uses (ffmpeg, llama-tts).
 
 ### Custom Tool Security
 
@@ -4176,7 +4199,7 @@ Channels turn the CLI agent into a remote-controllable bot accessible from messa
 - **Allowlist-only access** - Empty allowlist rejects all messages. Secure by default
 - **Tool approval prompts** - Sensitive tools (Bash, Write, Edit, Delete) ask for confirmation through the channel before running
 - **Image attachments** - Send a photo to the bot and the agent receives it as part of the prompt
-- **Voice transcription** - Inbound voice messages are transcribed to text with Whisper when [speech-to-text](#speech-to-text) is enabled
+- **Voice transcription** - Inbound voice messages are transcribed to text through the gateway when [speech-to-text](#speech-to-text) is enabled
 - **Scheduled tasks** - Combine with the Schedule tool to ask the bot for recurring or one-off jobs delivered back through the same chat
 
 ### How Channels Work {#channels-how-channels-work}
@@ -4335,17 +4358,16 @@ Jobs are persisted as YAML in `~/.infer/schedules/<id>.yaml` and hot-reloaded by
 
 #### Voice Messages {#channels-voice-messages}
 
-When [speech-to-text](#speech-to-text) is enabled, voice notes sent to the bot are downloaded via the Telegram API, decoded with `ffmpeg` (OGG/Opus to WAV), transcribed locally with Whisper, and forwarded to the agent as text - so you can talk to the agent from your phone.
+When [speech-to-text](#speech-to-text) is enabled, voice notes sent to the bot are downloaded via the Telegram API, transcribed by the gateway's [transcription API](/api-reference/#transcription-local-whisper-tiny) (`POST /v1/audio/transcriptions`, `local/whisper-tiny` by default) and forwarded to the agent as text - so you can talk to the agent from your phone. The gateway accepts the OGG file as Telegram sends it, so no `ffmpeg` is involved.
 
 Voice transcription is gated behind the `speech_to_text.enabled` flag (off by default). When it is disabled, inbound voice messages are **ignored**. Text and image messages are unaffected. Enable it in `.infer/config.yaml`:
 
 ```yaml
 speech_to_text:
   enabled: true # off by default
-  model: tiny # tiny | base | small | medium | large-v3-turbo
 ```
 
-This requires `whisper.cpp` and `ffmpeg` on the host. See [Speech-to-Text](#speech-to-text) for prerequisites, the full configuration reference, and model selection.
+The gateway must run with `TRANSCRIPTIONS_ENABLED=true` - the one the CLI starts gets it automatically. See [Speech-to-Text](#speech-to-text) for the configuration reference and model selection.
 
 #### Troubleshooting {#channels-troubleshooting}
 
@@ -5487,27 +5509,14 @@ infer skills uninstall skill-creator
 - [ADL CLI - Skills](/adl-cli/#skills) - declare skills inside an A2A agent project so they scaffold into `.agents/skills/<id>/SKILL.md`.
 - [OpenTask - Tab recording](/opentask/#tab-recording) - record a browser flow and let the agent distill it into a skill PR.
 
-## Speech-to-Text (Whisper) {#speech-to-text}
+## Speech-to-Text {#speech-to-text}
 
 The CLI can turn speech into text in two places:
 
 - **Chat mode** - the [`/voice`](#speech-to-text-using-voice-in-chat) shortcut records your microphone, transcribes it, and drops the text into the input field.
 - **Channels mode** - inbound [Telegram voice messages](#speech-to-text-telegram-voice-messages) are transcribed to text before the agent sees them, so you can talk to the agent from your phone.
 
-Both use a local [whisper.cpp](https://github.com/ggml-org/whisper.cpp) binary and run fully offline once the model is downloaded. The feature is **disabled by default** because the model download can take time and the runtime depends on external tools.
-
-> **Note:** Speech-to-text shells out to `whisper.cpp` and `ffmpeg` - no CGO is added to the `infer` binary. When a required tool is missing, the CLI reports an actionable error naming what to install. It never fails silently.
-
-### Prerequisites {#speech-to-text-prerequisites}
-
-Speech-to-text relies on two external programs:
-
-| Tool                             | Used for                                                         | Install                                                                                                                                                          |
-| -------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `whisper-cli` (or `whisper-cpp`) | Transcription                                                    | macOS: `brew install whisper-cpp` - Nix: `nix profile install nixpkgs#openai-whisper-cpp` - or build from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
-| `ffmpeg`                         | Microphone capture and decoding voice messages (OGG/Opus to WAV) | macOS: `brew install ffmpeg` - Debian/Ubuntu: `apt install ffmpeg`                                                                                               |
-
-On Linux, `arecord` (ALSA) or `sox` can substitute for `ffmpeg` for microphone capture. See [Platform notes](#speech-to-text-platform-notes) for details.
+Both send the audio to the gateway's [transcription API](/api-reference/#transcription-local-whisper-tiny) (`POST /v1/audio/transcriptions`), the same route the [`Transcribe` tool](#transcribe-tool) uses. The CLI runs no transcription engine of its own: with the default model `local/whisper-tiny` the gateway runs its built-in whisper.cpp engine and downloads the model itself, and any `provider/model` that accepts audio (for example `groq/whisper-large-v3`) works too. The feature is **disabled by default**.
 
 ### Enabling {#speech-to-text-enabling}
 
@@ -5516,96 +5525,67 @@ Add a `speech_to_text` section to `.infer/config.yaml` (project) or `~/.infer/co
 ```yaml
 speech_to_text:
   enabled: true # feature flag (default: false)
-  engine: whisper.cpp # transcription engine
-  model: tiny # tiny | base | small | medium | large-v3-turbo | *.en (default: tiny)
-  language: '' # ISO code (e.g. "en"); empty = auto-detect
-  auto_download: true # download the model on first use if missing
   max_recording_seconds: 30 # /voice hard recording cap
   silence_timeout: 2 # stop /voice this many seconds after you go quiet (0 = record full cap)
-  # Optional overrides:
-  binary_path: '' # explicit whisper-cli/whisper-cpp path; empty = resolve on PATH
-  ffmpeg_path: '' # explicit ffmpeg path; empty = resolve on PATH
-  models_dir: '' # where models are cached; empty = ~/.infer/models/whisper
-  input_device: '' # microphone device; empty = platform default
-  timeout: 120 # transcription timeout (seconds)
-```
+  input_device: '' # microphone device. Empty = platform default
+  retain_recordings: 0 # keep the last N inbound Telegram voice/audio files (0 = keep none)
+  recordings_dir: '' # where retained recordings live. Empty = <media root>/voice
 
-Every field can also be set via an `INFER_SPEECH_TO_TEXT_*` environment variable - see [Environment variables](#speech-to-text-environment-variables).
+transcribe:
+  model: local/whisper-tiny # the gateway model both flows transcribe with
+```
 
 ### Configuration reference {#speech-to-text-configuration-reference}
 
-All options live under `speech_to_text` in `.infer/config.yaml`:
+Only recording keys live under `speech_to_text`. The model is `transcribe.model`, shared with the [`Transcribe` tool](#transcribe-tool):
 
-| Key                                    | Type   | Default       | Description                                                                              |
-| -------------------------------------- | ------ | ------------- | ---------------------------------------------------------------------------------------- |
-| `speech_to_text.enabled`               | bool   | `false`       | Feature flag - must be `true` to enable `/voice` and Telegram voice transcription        |
-| `speech_to_text.engine`                | string | `whisper.cpp` | Transcription engine                                                                     |
-| `speech_to_text.binary_path`           | string | `""`          | Explicit `whisper-cli`/`whisper-cpp` path. Empty resolves the binary on `PATH`           |
-| `speech_to_text.model`                 | string | `tiny`        | Model to use: `tiny`, `base`, `small`, `medium`, `large-v3-turbo`, or an `.en` variant   |
-| `speech_to_text.models_dir`            | string | `""`          | Where models are cached. Empty defaults to `~/.infer/models/whisper`                     |
-| `speech_to_text.language`              | string | `""`          | ISO language code (e.g. `en`). Empty auto-detects                                        |
-| `speech_to_text.auto_download`         | bool   | `true`        | Download the model on first use if it is missing                                         |
-| `speech_to_text.timeout`               | int    | `120`         | Transcription timeout in seconds                                                         |
-| `speech_to_text.max_recording_seconds` | int    | `30`          | Hard cap on `/voice` recording length in seconds                                         |
-| `speech_to_text.silence_timeout`       | int    | `2`           | Stop `/voice` this many seconds after the speaker goes quiet (`0` = record the full cap) |
-| `speech_to_text.ffmpeg_path`           | string | `""`          | Explicit `ffmpeg` path. Empty resolves `ffmpeg` on `PATH`                                |
-| `speech_to_text.input_device`          | string | `""`          | Microphone device. Empty uses the system default, an index overrides it                  |
+| Key                                    | Type   | Default              | Description                                                                                           |
+| -------------------------------------- | ------ | -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `speech_to_text.enabled`               | bool   | `false`              | Feature flag - must be `true` to enable `/voice` and Telegram voice transcription                     |
+| `speech_to_text.max_recording_seconds` | int    | `30`                 | Hard cap on `/voice` recording length in seconds                                                      |
+| `speech_to_text.silence_timeout`       | int    | `2`                  | Stop `/voice` this many seconds after the speaker goes quiet (`0` = record the full cap)              |
+| `speech_to_text.input_device`          | string | `""`                 | Microphone device. Empty uses the system default, an index overrides it                               |
+| `speech_to_text.retain_recordings`     | int    | `0`                  | Keep the last N inbound Telegram voice files. `0` keeps none                                          |
+| `speech_to_text.recordings_dir`        | string | `""`                 | Where retained recordings live. Empty defaults to `voice/` under the [media root](#media-directories) |
+| `transcribe.model`                     | string | `local/whisper-tiny` | The gateway model both flows transcribe with                                                          |
+
+**Removed keys.** The CLI no longer runs whisper.cpp itself, so `speech_to_text.engine`, `binary_path`, `model`, `models_dir`, `language`, `auto_download`, `timeout` and `ffmpeg_path` are gone. A stale value in a config file is ignored. Pick the model with `transcribe.model` instead.
 
 ### Environment variables {#speech-to-text-environment-variables}
 
-Every YAML key has an `INFER_SPEECH_TO_TEXT_`-prefixed environment variable that takes precedence over the config file.
-
-| Variable                                     | Maps to                                |
-| -------------------------------------------- | -------------------------------------- |
-| `INFER_SPEECH_TO_TEXT_ENABLED`               | `speech_to_text.enabled`               |
-| `INFER_SPEECH_TO_TEXT_ENGINE`                | `speech_to_text.engine`                |
-| `INFER_SPEECH_TO_TEXT_BINARY_PATH`           | `speech_to_text.binary_path`           |
-| `INFER_SPEECH_TO_TEXT_MODEL`                 | `speech_to_text.model`                 |
-| `INFER_SPEECH_TO_TEXT_MODELS_DIR`            | `speech_to_text.models_dir`            |
-| `INFER_SPEECH_TO_TEXT_LANGUAGE`              | `speech_to_text.language`              |
-| `INFER_SPEECH_TO_TEXT_AUTO_DOWNLOAD`         | `speech_to_text.auto_download`         |
-| `INFER_SPEECH_TO_TEXT_TIMEOUT`               | `speech_to_text.timeout`               |
-| `INFER_SPEECH_TO_TEXT_MAX_RECORDING_SECONDS` | `speech_to_text.max_recording_seconds` |
-| `INFER_SPEECH_TO_TEXT_SILENCE_TIMEOUT`       | `speech_to_text.silence_timeout`       |
-| `INFER_SPEECH_TO_TEXT_FFMPEG_PATH`           | `speech_to_text.ffmpeg_path`           |
-| `INFER_SPEECH_TO_TEXT_INPUT_DEVICE`          | `speech_to_text.input_device`          |
-
-For example:
+Every `speech_to_text` key has an `INFER_SPEECH_TO_TEXT_`-prefixed environment variable, and the model is `INFER_TRANSCRIBE_MODEL`. Both take precedence over the config file:
 
 ```bash
 export INFER_SPEECH_TO_TEXT_ENABLED=true
-export INFER_SPEECH_TO_TEXT_MODEL=base
+export INFER_TRANSCRIBE_MODEL=groq/whisper-large-v3
 ```
 
-### Choosing a model {#speech-to-text-choosing-a-model}
+### The gateway side {#speech-to-text-the-gateway-side}
 
-The GGML model is downloaded on first use from [`huggingface.co/ggerganov/whisper.cpp`](https://huggingface.co/ggerganov/whisper.cpp) and cached under `~/.infer/models/whisper/` (e.g. `ggml-tiny.bin`). Larger models are more accurate but slower and heavier:
+The gateway serves `/v1/audio/transcriptions` only when it runs with [`TRANSCRIPTIONS_ENABLED=true`](/configuration/).
 
-| Model            | Size    | Notes                              |
-| ---------------- | ------- | ---------------------------------- |
-| `tiny`           | ~75 MB  | Fastest, lowest accuracy (default) |
-| `base`           | ~142 MB | Good balance                       |
-| `small`          | ~466 MB | More accurate                      |
-| `medium`         | ~1.5 GB | High accuracy                      |
-| `large-v3-turbo` | ~1.5 GB | Best accuracy, optimized speed     |
+- **The gateway the CLI starts** gets `TRANSCRIPTIONS_ENABLED=true` automatically while `speech_to_text.enabled` or `transcribe.enabled` is set, and an already-running instance without the Transcriptions API is restarted. The first transcription with a `local/` model waits while the gateway downloads `whisper-cli` and the `ggml-tiny.bin` model, up to a few minutes.
+- **A gateway you run yourself** needs `TRANSCRIPTIONS_ENABLED=true` set on it.
 
-Append `.en` (e.g. `base.en`) for English-only variants. You can also pass a full filename (`ggml-small.bin`), or place a model in `models_dir` manually and set `auto_download: false` to skip the download.
+A Kubernetes workspace's gateway serves its Transcriptions API when the workspace's `env` sets `INFER_TRANSCRIBE_ENABLED` or `INFER_SPEECH_TO_TEXT_ENABLED` - see [Where the gateway runs (`mode`)](#where-the-gateway-runs-mode).
 
 ### Using `/voice` in chat {#speech-to-text-using-voice-in-chat}
 
-The `/voice` shortcut records audio from your microphone, transcribes it locally, and places the text into the input field - ready to review and send. It only appears when `speech_to_text.enabled` is `true`.
+The `/voice` shortcut records audio from your microphone, sends it to the gateway for transcription, and places the text into the input field - ready to review and send. It only appears when `speech_to_text.enabled` is `true`.
 
 1. Type `/voice` and press Enter - recording starts immediately.
 2. Speak. Recording stops automatically about `silence_timeout` seconds after you go quiet, at the `max_recording_seconds` cap, or when you pass a per-call override like `/voice 8`. Set `silence_timeout: 0` to always record the full cap instead.
 3. Review and edit the transcription in the input field, then press Enter to send.
 
-Under the hood, `/voice` shells out to `ffmpeg` (or `arecord`/`sox` on Linux) to capture 16 kHz mono audio, then to the `whisper-cli`/`whisper-cpp` binary to transcribe it. The first run downloads the model. Subsequent runs use the cache. See the [Shortcuts](#shortcuts) section of the CLI docs for the full shortcut list.
+Under the hood, `/voice` captures 16 kHz mono audio with `ffmpeg` (or `arecord`/`sox` on Linux) and posts the recording to the gateway. When `ffmpeg` is not on `PATH`, the CLI installs the prebuilt one from [inference-gateway/binaries](https://github.com/inference-gateway/binaries) into `~/.infer/bin/tools` through `infer binaries`. See the [Shortcuts](#shortcuts) section of the CLI docs for the full shortcut list.
 
 ### Telegram voice messages {#speech-to-text-telegram-voice-messages}
 
-When `speech_to_text.enabled` is set and you run `infer daemon`, voice notes sent to your Telegram bot are downloaded, decoded with `ffmpeg` (OGG/Opus to WAV), transcribed, and forwarded to the agent as text - so you can talk to the agent from your phone.
+When `speech_to_text.enabled` is set and you run `infer daemon`, voice notes sent to your Telegram bot are downloaded, transcribed by the gateway, and forwarded to the agent as text - so you can talk to the agent from your phone. Telegram voice notes need no capture tool and no conversion: the gateway accepts the OGG file as Telegram sends it.
 
-When speech-to-text is **disabled**, inbound voice messages are ignored (the previous behavior). Text and image messages are unaffected either way. See [Channels](#channels) for Telegram setup and access control.
+When speech-to-text is **disabled**, inbound voice messages are ignored. Text and image messages are unaffected either way. See [Channels](#channels) for Telegram setup and access control.
+
+By default the downloaded audio is transcribed and then deleted. To keep the original files, set `retain_recordings` to the number of recent recordings to keep (for example `10`). Retained files are written to `recordings_dir` (default `voice/` under the [media root](#media-directories)) with their original extension, and the oldest are pruned once the cap is exceeded.
 
 ### Platform notes {#speech-to-text-platform-notes}
 
@@ -5627,21 +5607,21 @@ Grant microphone permission to your terminal (System Settings - Privacy & Securi
 
 ### Troubleshooting {#speech-to-text-troubleshooting}
 
-| Symptom                    | What to check                                                                                                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `whisper binary not found` | Install whisper.cpp, or set `speech_to_text.binary_path` to the `whisper-cli`/`whisper-cpp` executable                                                  |
-| `ffmpeg not found`         | Install ffmpeg, or set `speech_to_text.ffmpeg_path`                                                                                                     |
-| No audio captured on macOS | Grant microphone permission to your terminal, list devices with `ffmpeg -f avfoundation -list_devices true -i ""`, then set `input_device` to the index |
-| Wrong language detected    | Set `language` to the ISO code (e.g. `en`) instead of relying on auto-detect                                                                            |
-| First `/voice` is slow     | The model downloads once on first use. Subsequent runs use the cache under `~/.infer/models/whisper/`                                                   |
-| `/voice` does not appear   | Set `speech_to_text.enabled: true` (or `INFER_SPEECH_TO_TEXT_ENABLED=true`) - the shortcut is hidden when disabled                                      |
+| Symptom                                   | What to check                                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no microphone recorder found`            | Install ffmpeg (`brew install ffmpeg`, `apt install ffmpeg`) or let `infer binaries install ffmpeg` fetch the prebuilt one                              |
+| No audio captured on macOS                | Grant microphone permission to your terminal, list devices with `ffmpeg -f avfoundation -list_devices true -i ""`, then set `input_device` to the index |
+| `the gateway was not ready to transcribe` | The gateway is still downloading its local engine. Try again in a moment, or check the gateway logs                                                     |
+| A `404` from the gateway                  | The gateway runs without `TRANSCRIPTIONS_ENABLED=true`. Restart it with that variable, or let the CLI run the gateway for you                           |
+| Wrong language or low accuracy            | Pick a larger or language-specific model with `transcribe.model`                                                                                        |
+| `/voice` does not appear                  | Set `speech_to_text.enabled: true` (or `INFER_SPEECH_TO_TEXT_ENABLED=true`) - the shortcut is hidden when disabled                                      |
 
 ### Related {#speech-to-text-related}
 
 - [Channels](#channels) - Telegram setup, access control, and how inbound messages reach the agent
-- [Text-to-Speech](#text-to-speech) - the reverse direction, local speech synthesis and voice cloning
+- [Text-to-Speech](#text-to-speech) - the reverse direction, speech synthesis and voice cloning
 - [Configuration](/configuration/) - full configuration system across the gateway and CLI
-- [whisper.cpp](https://github.com/ggml-org/whisper.cpp) - the local transcription engine
+- [Transcription API](/api-reference/#transcription-local-whisper-tiny) - the gateway endpoint behind both flows
 
 ## Text-to-Speech {#text-to-speech}
 
@@ -5777,7 +5757,7 @@ A workspace's gateway only serves its Audio API when the workspace asks for it -
 
 ### Related {#text-to-speech-related}
 
-- [Speech-to-Text](#speech-to-text) - the reverse direction, local transcription with whisper.cpp
+- [Speech-to-Text](#speech-to-text) - the reverse direction, transcription through the gateway
 - [Text-to-Video and Avatars](#text-to-video) - lip-sync a generated voice track onto an avatar portrait
 - [TextToMusic](#texttomusic-tool) and [TextToSFX](#texttosfx-tool) - the non-speech siblings: music clips and sound effects through the gateway, with the same `output_path` rules
 - [Audio API](/api-reference/#audio-api) - the endpoint itself, and the gateway's local speech engine
@@ -7000,7 +6980,7 @@ Both steps end with a disk-space total: the preview ends with `Total reclaimable
 
 ### Voice Shortcut
 
-The `/voice` shortcut records audio from your microphone, transcribes it locally with [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and places the text into the input field - ready to review and send. It is **disabled by default** and only appears when `speech_to_text.enabled` is `true`.
+The `/voice` shortcut records audio from your microphone, transcribes it through the gateway's [transcription API](/api-reference/#transcription-local-whisper-tiny) (`local/whisper-tiny` by default), and places the text into the input field - ready to review and send. It is **disabled by default** and only appears when `speech_to_text.enabled` is `true`.
 
 ```bash
 # Record until you go quiet (or the max cap), then transcribe
@@ -7010,7 +6990,7 @@ The `/voice` shortcut records audio from your microphone, transcribes it locally
 /voice 8
 ```
 
-Recording stops automatically a couple of seconds after you stop speaking (`speech_to_text.silence_timeout`), at the `max_recording_seconds` cap, or at the per-call override. See [Speech-to-Text](#speech-to-text) for prerequisites, configuration, and model selection.
+Recording stops automatically a couple of seconds after you stop speaking (`speech_to_text.silence_timeout`), at the `max_recording_seconds` cap, or at the per-call override. See [Speech-to-Text](#speech-to-text) for configuration and model selection.
 
 ### GitHub Action Setup
 
@@ -8389,7 +8369,7 @@ If completions still do not appear, the shell rc is usually not sourcing the com
 | `infer tools <subcommand>`            | Run agent tools directly (`execute`, `validate`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `infer agents <subcommand>`           | A2A agent management                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `infer rooms <subcommand>`            | Inspect, post to and clear rooms - `list` prints every room with its resolved members, `show <room>` one room's router settings, members and log, both from the running daemon when there is one. `post <room> "<text>"` posts through the daemon and prints the routing (`Posted to <room>.`, `Routed to ...` or `Offered to ...`, then the notices). `clear <room>` empties the room's log, through the running daemon when there is one. `list`, `show` and `post` take `--format text\|json` ([Rooms](#inspecting-rooms-infer-rooms)) |
-| `infer binaries <subcommand>`         | Manage the helper binaries under `~/.infer/bin/` (gateway, ffmpeg, whisper-cli, llama-tts) - `status [name...]` reports each one as `missing`, `stale` or `current` by sha256 (approval-free), `install [name...]` installs or upgrades it (`--version <tag>` pins a release)                                                                                                                                                                                                                                                             |
+| `infer binaries <subcommand>`         | Manage the helper binaries under `~/.infer/bin/` (gateway, ffmpeg, llama-tts) - `status [name...]` reports each one as `missing`, `stale` or `current` by sha256 (approval-free), `install [name...]` installs or upgrades it (`--version <tag>` pins a release)                                                                                                                                                                                                                                                                          |
 | `infer conversations <subcommand>`    | Conversation history management (`list`, `show`, `delete`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `infer conversation-title`            | Generate AI titles for saved conversations, or run it as a daemon                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `infer export <session-id>`           | Export a conversation to Markdown under the project's `exports/` directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
