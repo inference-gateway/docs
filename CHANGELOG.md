@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.1](https://github.com/inference-gateway/docs/compare/0.10.0...0.10.1) (2026-12-05)
+
+### 📚 Documentation
+
+* document infer-action narrowed default git push allow-list ([#1369](https://github.com/inference-gateway/docs/issues/1369)) ([667dc9e](https://github.com/inference-gateway/docs/commit/667dc9ef5de2d755068aec5e46449123c3c5da77))
+* document infer-action push auth and persist-credentials false ([#1370](https://github.com/inference-gateway/docs/issues/1370)) ([900a43b](https://github.com/inference-gateway/docs/commit/900a43b710717cfcd917d453e6bf9b8147cb3bde))
+* document the rust sdk list_models_query combined models call ([#1366](https://github.com/inference-gateway/docs/issues/1366)) ([f1a5dbf](https://github.com/inference-gateway/docs/commit/f1a5dbf588ddef8084f99c7b96edf6b2e8cb5219))
+
 ## [0.10.0](https://github.com/inference-gateway/docs/compare/0.9.28...0.10.0) (2026-12-05)
 
 ### ✨ Features
