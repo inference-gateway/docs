@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.0](https://github.com/inference-gateway/docs/compare/0.9.28...0.10.0) (2026-12-05)
+
+### ✨ Features
+
+* add security response headers via public/_headers ([#1340](https://github.com/inference-gateway/docs/issues/1340)) ([eb92bfc](https://github.com/inference-gateway/docs/commit/eb92bfc1e7adaffb0d2284ec637b58f031316e94))
+
+### ♻️ Improvements
+
+* **ci:** resolve preview branch alias once in a shared alias job ([#1338](https://github.com/inference-gateway/docs/issues/1338)) ([bdecab7](https://github.com/inference-gateway/docs/commit/bdecab76d81b544e3a1c68631096646d64d92b4e))
+* remove duplicated lookups in generate-provider-docs ([#1336](https://github.com/inference-gateway/docs/issues/1336)) ([39c073a](https://github.com/inference-gateway/docs/commit/39c073a3d14f204bf3614d1003059a65f8a1a547))
+* surface clipboard failures in QuickStartTerminal copy ([#1343](https://github.com/inference-gateway/docs/issues/1343)) ([90f8934](https://github.com/inference-gateway/docs/commit/90f8934e32c8e76f28f3334985488ce79e13ff03))
+
+### 📚 Documentation
+
+* document audio transcriptions and TRANSCRIPTIONS_ENABLED ([#1361](https://github.com/inference-gateway/docs/issues/1361)) ([e3ec5ff](https://github.com/inference-gateway/docs/commit/e3ec5ffba601a9aeaa5c1257ad276bb20568444f))
+* document browser-use controlled tab and http(s)-only navigate ([#1359](https://github.com/inference-gateway/docs/issues/1359)) ([34511d7](https://github.com/inference-gateway/docs/commit/34511d758fc70d59226f7c4d87bc96fe8d616e2b))
+* document get /v1/models modality filters and the local provider ([#1364](https://github.com/inference-gateway/docs/issues/1364)) ([68bffcb](https://github.com/inference-gateway/docs/commit/68bffcb4c552ee23543a0fa520f12906c99564d4))
+* document headers forwarded by the /proxy passthrough ([#1344](https://github.com/inference-gateway/docs/issues/1344)) ([0cc1973](https://github.com/inference-gateway/docs/commit/0cc1973ca9f66ed080a8cecad83fe04d6d73a123))
+* document http(s)-only navigate and opt-in tabs on the bridge ([#1358](https://github.com/inference-gateway/docs/issues/1358)) ([f6ee5ea](https://github.com/inference-gateway/docs/commit/f6ee5ea030259667b7ed2fd6ffb9ae6a6146208f))
+* document non-root gateway image (uid 65532) ([#1345](https://github.com/inference-gateway/docs/issues/1345)) ([0e67120](https://github.com/inference-gateway/docs/commit/0e67120471d79c8e7cf1d61b9fd639ad524df71c))
+* document nonroot gateway pods and pinned operator default image ([#1353](https://github.com/inference-gateway/docs/issues/1353)) ([f57951d](https://github.com/inference-gateway/docs/commit/f57951dfab9db6644974e8295fbec6969ec7f9be))
+* document pinned llama-tts release and sha256 ([#1347](https://github.com/inference-gateway/docs/issues/1347)) ([eb21bf2](https://github.com/inference-gateway/docs/commit/eb21bf23d7c3e824d5d4b283b671bcd6b7ad247b))
+* document post /v1/audio/transcriptions and transcriptions_enabled ([#1363](https://github.com/inference-gateway/docs/issues/1363)) ([c0735b5](https://github.com/inference-gateway/docs/commit/c0735b5d8d0e9f7d19b1db9c9c30e352084b30cf))
+* document restricted security contexts on operator workloads ([#1352](https://github.com/inference-gateway/docs/issues/1352)) ([597c972](https://github.com/inference-gateway/docs/commit/597c972ac73c3e30fe88170d614512f6376821c7))
+* document secure operator metrics endpoint ([#1351](https://github.com/inference-gateway/docs/issues/1351)) ([b843ff7](https://github.com/inference-gateway/docs/commit/b843ff788560102353b1621fcf8f0dedc3f1f126))
+* document web terminal socket origin check ([#1346](https://github.com/inference-gateway/docs/issues/1346)) ([c3538fc](https://github.com/inference-gateway/docs/commit/c3538fc2beb287d4cfb0241ee63cfa3bb698dc37))
+* explain extra headers config for /proxy provider headers ([#1360](https://github.com/inference-gateway/docs/issues/1360)) ([e14dab2](https://github.com/inference-gateway/docs/commit/e14dab2c3b49eed6f672b4c9915674f5f1431390))
+
+### 🔧 Miscellaneous
+
+* **ci:** bump semantic-release to 26.0.1 and Node to 26 in release.yml ([#1341](https://github.com/inference-gateway/docs/issues/1341)) ([a112916](https://github.com/inference-gateway/docs/commit/a112916672d4ae1eee14ddd03ae6104e7f1be3cc))
+* **ci:** harden checkouts with persist-credentials false ([#1337](https://github.com/inference-gateway/docs/issues/1337)) ([2976209](https://github.com/inference-gateway/docs/commit/29762095b265f72e6004bdf8d24a92c110c28e4c))
+* **deps-dev:** bump the bun group with 4 updates ([#1332](https://github.com/inference-gateway/docs/issues/1332)) ([dd241d6](https://github.com/inference-gateway/docs/commit/dd241d665a4d11ceb2b93d727332440d1ede4cc8))
+* **deps:** bump Bun from 1.4.4 to 1.4.5 ([#1342](https://github.com/inference-gateway/docs/issues/1342)) ([618f12b](https://github.com/inference-gateway/docs/commit/618f12be238dda8d4d17c5e8b11b4a4f47f66e64))
+
 ## [0.9.28](https://github.com/inference-gateway/docs/compare/0.9.27...0.9.28) (2026-11-29)
 
 ### ♻️ Improvements
