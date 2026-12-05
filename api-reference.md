@@ -875,7 +875,7 @@ Content-Type: application/json
 
 ### Audio API
 
-Generate audio from text. Three operations share the API: `POST /v1/audio/speech` synthesizes a voice, [`POST /v1/audio/sfx`](#sound-effects) generates a non-speech clip - a sound effect or ambience - and [`POST /v1/audio/music`](#music) composes a music clip. All three require `AUDIO_ENABLED=true`. While disabled they return `404 Not Found` with `The Audio API is not enabled. Set AUDIO_ENABLED=true to enable it.`
+Generate audio from text, or text from audio. Three generation operations share `AUDIO_ENABLED`: `POST /v1/audio/speech` synthesizes a voice, [`POST /v1/audio/sfx`](#sound-effects) generates a non-speech clip - a sound effect or ambience - and [`POST /v1/audio/music`](#music) composes a music clip. While `AUDIO_ENABLED` is `false` they return `404 Not Found` with `The Audio API is not enabled. Set AUDIO_ENABLED=true to enable it.` The fourth operation, [`POST /v1/audio/transcriptions`](#transcription-local-whisper-tiny), turns speech into text and has its own gate, `TRANSCRIPTIONS_ENABLED`.
 
 #### Speech synthesis
 
@@ -1017,6 +1017,57 @@ With `AUDIO_LOCAL_AUTO_DOWNLOAD=false` the gateway never downloads anything and 
 **Memory.** The engine runs the model in the gateway's own process. Measured on an arm64 CPU node with the `latest` image and one cloned sentence: about **6 GiB** for one synthesis and **11.5 GiB** for two at once, the default `AUDIO_LOCAL_MAX_CONCURRENCY`. A 4Gi container limit was OOM-killed, so give a containerized gateway **16Gi** - see [Audio (`spec.audio`)](/operator/#audio-spec-audio) for the Kubernetes side. Speed follows the CPU: roughly 10 seconds a sentence with no CPU limit, about 20 seconds at 2 CPUs.
 
 **Known ceiling.** Each request pays model and graph initialization (roughly 1s warm, slower cold or on GPU) and there is no cross-request batching - fine for agent speech, not for bulk synthesis. The local path is a stopgap until llama.cpp ships server-side TTS, after which the gateway can proxy to `llama-server` instead.
+
+#### Transcription (`local/whisper-tiny`)
+
+`POST /v1/audio/transcriptions` turns speech into text. It mirrors OpenAI's `createTranscription`: a `multipart/form-data` body in, a JSON or plain-text transcript out. It is served by a built-in local engine under the reserved model id `local/whisper-tiny` - whisper.cpp's `whisper-cli` with the `ggml-tiny.bin` weights - so no provider or API key is involved. The endpoint needs `TRANSCRIPTIONS_ENABLED=true` and returns `404 Not Found` while it is `false`. It is independent of `AUDIO_ENABLED`, so turning transcription on never pulls the speech synthesis models.
+
+```http
+POST /v1/audio/transcriptions?provider={provider}
+```
+
+```bash
+curl -X POST http://localhost:8080/v1/audio/transcriptions \
+  -F file=@speech.wav \
+  -F model=local/whisper-tiny
+```
+
+**Response** (`response_format=json`, the default):
+
+```json
+{
+  "text": "Hello from the Inference Gateway."
+}
+```
+
+The form fields:
+
+| Field                     | Type       | Required | Description                                                                                                                                                                      |
+| ------------------------- | ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`                    | `file`     | Yes      | The audio to transcribe. The local engine reads `flac`, `mp3`, `ogg` and `wav`.                                                                                                  |
+| `model`                   | `string`   | Yes      | `local/whisper-tiny` is the only model today. Provider models such as `openai/whisper-1` return `400` until a provider implements transcription.                                 |
+| `language`                | `string`   |          | ISO-639-1 code of the spoken language. Detected when unset.                                                                                                                      |
+| `prompt`                  | `string`   |          | Text to guide the transcript's style or continue a previous segment.                                                                                                             |
+| `response_format`         | `string`   |          | `json` (default), `text`, `srt`, `vtt` or `verbose_json`.                                                                                                                        |
+| `temperature`             | `number`   |          | Sampling temperature between `0` and `1`.                                                                                                                                        |
+| `timestamp_granularities` | `string[]` |          | `word` and/or `segment`. Needs `response_format=verbose_json`. Segments are returned when unset. Also accepted as `timestamp_granularities[]` - the spelling OpenAI's SDKs send. |
+
+The `provider` query parameter selects the provider the same way it does for the other endpoints.
+
+**Response formats.** `json` answers `{ "text": ... }`. `verbose_json` adds `language`, `duration`, `words` and `segments`. `text`, `srt` and `vtt` answer `text/plain` with the transcript, or the subtitle file, as the body.
+
+**Status codes:**
+
+| Status                    | When                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `404 Not Found`           | `TRANSCRIPTIONS_ENABLED=false`                                                                            |
+| `400 Bad Request`         | A provider model, `stream=true`, `response_format=diarized_json`, or audio whisper cannot decode          |
+| `413 Payload Too Large`   | The request body is over the gateway's request body limit                                                 |
+| `503 Service Unavailable` | The `whisper-cli` binary or the model is still downloading. A `Retry-After` header says when to try again |
+
+**Not supported:** streaming (`stream=true`), `diarized_json`, and `include[]` / logprobs.
+
+**Assets and cache.** With `TRANSCRIPTIONS_ENABLED=true` the gateway downloads `whisper-cli` and `ggml-tiny.bin` in the background at startup into the `~/.infer` cache shared with the [local speech engine](#local-speech-engine-local-qwen3-tts) and the CLI: the binary in `~/.infer/bin/tools`, the model in `~/.infer/models/whisper`. The binary comes from a pinned [inference-gateway/binaries](https://github.com/inference-gateway/binaries) release checked against a per-platform sha256, and the model is checked against a pinned sha256. A `whisper-cli` already on `PATH` is used as-is and never downloaded. In the container image `HOME=/home/nonroot`, so `~/.infer` must be writable there - see [Non-root user](/getting-started/#non-root-user).
 
 #### Sound effects
 
@@ -1577,6 +1628,8 @@ The proxy forwards only an allow-list of client request headers to the provider:
 The gateway then adds the provider credential, the provider's configured extra headers and the trace context.
 
 Every other client header is dropped. This includes `Cookie`, `Forwarded`, `X-Forwarded-*`, identity headers set by an auth proxy, and provider-specific headers such as `OpenAI-Organization`, `OpenAI-Project`, `anthropic-beta` or `x-goog-user-project`. Sending them to `/proxy` has no effect - they never reach the provider.
+
+Set provider-specific headers through the provider's extra headers configuration instead. Each provider's extra headers live under `extra_headers` in the provider registry (`x-provider-configs` on the `Provider` schema in `openapi.yaml`), which the gateway compiles into its provider registry. For example, Anthropic ships with `anthropic-version: 2023-06-01`. The gateway sends these headers on every upstream request to that provider, including `/proxy` and the `/v1` endpoints. Clients that sent headers such as `anthropic-beta` or `OpenAI-Organization` through `/proxy` must move them to that configuration.
 
 #### Example: OpenAI Chat Completion
 
