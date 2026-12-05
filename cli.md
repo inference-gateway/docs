@@ -5567,6 +5567,8 @@ The gateway serves `/v1/audio/transcriptions` only when it runs with [`TRANSCRIP
 - **The gateway the CLI starts** gets `TRANSCRIPTIONS_ENABLED=true` automatically while `speech_to_text.enabled` or `transcribe.enabled` is set, and an already-running instance without the Transcriptions API is restarted. The first transcription with a `local/` model waits while the gateway downloads `whisper-cli` and the `ggml-tiny.bin` model, up to a few minutes.
 - **A gateway you run yourself** needs `TRANSCRIPTIONS_ENABLED=true` set on it.
 
+The CLI learns whether a running gateway already serves an API it needs - transcriptions, audio or videos - by asking [`GET /v1/models?provider=local&input_modalities=audio&output_modalities=text`](/api-reference/#list-all-models) and its siblings. The gateway lists a built-in engine only while its gate is on, so an empty list means the CLI restarts the gateway with the switch. This needs gateway v0.71.0 or newer. An older gateway gets the previous probe instead - a request to the gated route, where a `404` means the API is off.
+
 A Kubernetes workspace's gateway serves its Transcriptions API when the workspace's `env` sets `INFER_TRANSCRIBE_ENABLED` or `INFER_SPEECH_TO_TEXT_ENABLED` - see [Where the gateway runs (`mode`)](#where-the-gateway-runs-mode).
 
 ### Using `/voice` in chat {#speech-to-text-using-voice-in-chat}
