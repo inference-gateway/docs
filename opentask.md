@@ -209,12 +209,14 @@ One shape, six actions. Only the fields relevant to the action are set. `timeout
 {"type": "browser_command", "id": "<uuid>", "action": "tabs",       "timeout_ms": 30000}
 ```
 
-- `navigate` - open the URL in the controlled tab. The extension chooses and owns the controlled tab. The protocol has no tab id.
+**Commands act only on the controlled tab.** The controlled tab is the one the agent opened itself with `navigate` - never a tab you opened. The extension chooses and owns it, and the protocol has no tab id. Until the agent has navigated, every command except `navigate` fails with `no controlled tab: navigate to a page first`, so the agent must navigate first.
+
+- `navigate` - open the URL in the controlled tab. Only `http:` and `https:` URLs are accepted. Any other scheme - `file:`, `chrome:`, `data:`, `javascript:` and the rest - is rejected in the result's `error`.
 - `click` - `document.querySelector(selector).click()` semantics.
 - `type` - replace the element's value with `text`, dispatch `input`/`change`, then a keyboard Enter when `press_enter` is true.
 - `read` - `innerText` of the selector (an empty selector means `body`). Secrets must be redacted: the extension never returns the value of password, `current-password`/`new-password`/`one-time-code` autocomplete, or otherwise secret-looking inputs.
 - `screenshot` - capture the visible controlled tab and return it base64-encoded in the result's `image` field.
-- `tabs` - enumerate the open tabs and return them in the result's `tabs` array, flagging the controlled/active one.
+- `tabs` - enumerate the open tabs and return them in the result's `tabs` array, flagging the controlled/active one. It is **off by default** and fails until you enable **Let the agent list open tabs** under **Options -> Orchestrator -> CLI Bridge**.
 
 Extension -> daemon, exactly one result per command id:
 
