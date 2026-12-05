@@ -754,7 +754,7 @@ To allow wider push permissions, opt in via `bash-allow-append`:
 - uses: inference-gateway/infer-action@main
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
-    model: anthropic/claude-opus-4-8
+    model: anthropic/claude-opus-5-5
     anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
     bash-allow-append: 'git push( --force-with-lease)?( .*)?'
 ```
