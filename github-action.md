@@ -58,7 +58,7 @@ Open an issue (or comment on one) containing `@infer` and the workflow takes ove
 1. **Trigger detection** - the action inspects `github.event.issue.title`, `github.event.issue.body`, or `github.event.comment.body` for the configured `trigger-phrase` (default `@infer`). Comments authored by bot users are ignored to prevent recursion.
 2. **Reaction + cooking message** - on a hit, the action adds an `:eyes:` reaction to the trigger comment and posts a placeholder "I'm cooking..." comment. Stale cooking messages from earlier runs are cleaned up.
 3. **CLI install** - downloads `infer` at the configured `version` and runs `infer init --overwrite`.
-4. **Git config** - sets `git user.name` / `user.email` to the `github-actions[bot]` identity so any commits the agent makes have a valid author, and (by default) wires the repo's own git hooks path - see [Repo git hooks](#repo-git-hooks).
+4. **Git config** - sets `git user.name` / `user.email` to the `github-actions[bot]` identity so any commits the agent makes have a valid author, installs a scoped credential helper so pushes work with any checkout configuration - see [Git push authentication](#git-push-authentication) - and (by default) wires the repo's own git hooks path - see [Repo git hooks](#repo-git-hooks).
 5. **Agent run** - executes the agent with the selected `model` and provider API keys. The bash allow-list is augmented with `gh` and `git` unless `enable-git-operations: false`.
 6. **PR creation** - when the agent produces file changes, it creates `fix/issue-{number}`, commits, pushes, and opens a PR titled `Fix #{number}: ...` with `Resolves #{number}` in the body.
 7. **Result posting** - the final comment summarises completed work and the model used, links the PR if any, and appends a footer with token usage, per-session cost, and the agent's tool-call count and success rate (see [Result comment](#result-comment)).
@@ -306,6 +306,30 @@ A hook failure never strands the agent's work: the [salvage step](#outputs) comm
 ```
 
 Requires a reasonably recent `inference-gateway/infer-action` release. Referencing `@main` as every example on this page does always qualifies.
+
+### Git push authentication
+
+The action authenticates `git push` to the workflow repo from its own `github-token` input, so both checkout configurations work:
+
+- **Checkout default (`persist-credentials: true`)** - `actions/checkout` stores the token in `.git/config` as an extraheader and pushes use it. Behavior is unchanged.
+- **`persist-credentials: false`** - no token is written to `.git/config`. The agent's in-run pushes and the always-run [salvage step](#outputs) pushes still succeed.
+
+The Configure Git step installs a git credential helper scoped to the workflow's GitHub host over HTTPS. It answers with `x-access-token` and the `github-token` input, which is masked in logs. Git consults a credential helper only after a `401` challenge, so it never conflicts with checkout's persisted extraheader - a push that the extraheader already authenticates never triggers a challenge. The Cleanup step deletes the helper and removes only its own config entry at the end of the run, so no new durable token stays on disk and any credential helpers you configured are left alone.
+
+To keep the token out of `.git/config` entirely:
+
+```yaml
+steps:
+  - uses: actions/checkout@v7.0.1
+    with:
+      persist-credentials: false
+
+  - uses: inference-gateway/infer-action@main
+    with:
+      github-token: ${{ secrets.GITHUB_TOKEN }}
+      model: anthropic/claude-opus-4-8
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
 
 ## Outputs
 
@@ -861,6 +885,7 @@ Additional hardening:
 
 - Cap `max-turns` to prevent runaway loops and bound cost. The default is `150`. `30-50` covers most issues. Add [`time-budget-minutes`](#time-budget) to bound the run in wall-clock time too - turns alone do not stop a slow run from eating the whole job timeout.
 - Set `enable-git-operations: false` whenever the agent only needs to read and comment.
+- Check out with `persist-credentials: false` to keep the token out of `.git/config` - the action still pushes on its own. See [Git push authentication](#git-push-authentication).
 - Keep the bash allow-list narrow - only add commands you trust the agent to invoke.
 - Reference `inference-gateway/infer-action@main` so every run uses the latest action. If you need reproducible runs, pin to a tagged release from the [releases page](https://github.com/inference-gateway/infer-action/releases).
 
