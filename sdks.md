@@ -2565,12 +2565,12 @@ A runnable example lives at [rust-sdk/examples/transcription](https://github.com
 
 ### Models, tools, and health
 
-The `InferenceGatewayAPI` trait also exposes discovery and health probes. `list_models` returns every model across all configured providers, while `list_models_by_provider` scopes the listing to one `Provider`. `list_models_filtered(provider, input_modalities, output_modalities)` narrows the listing by modality - see [List All Models](/api-reference/#list-all-models) for the matching rule. `mcp_json_rpc` calls the gateway's MCP endpoint (`POST /mcp`) - build the envelope with `McpjsonrpcRequest::tools_list`, `McpjsonrpcRequest::tools_call` or `McpjsonrpcRequest::server_discover`, which fill in the `_meta` block, and the MCP headers are derived from it. It requires MCP to be exposed on the gateway - an un-exposed gateway answers `403 Forbidden` (`GatewayError::Forbidden`) - and JSON-RPC-level failures come back with `McpjsonrpcResponse::error` set rather than as a `GatewayError`. `mcp_protected_resource_metadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `health_check` resolves to a `bool` and probes the gateway's root `/health` endpoint rather than the versioned API path.
+The `InferenceGatewayAPI` trait also exposes discovery and health probes. `list_models` returns every model across all configured providers, while `list_models_by_provider` scopes the listing to one `Provider`. `list_models_filtered(provider, input_modalities, output_modalities)` narrows the listing by modality - see [List All Models](/api-reference/#list-all-models) for the matching rule. `list_models_query(&ListModelsQuery { .. })` combines `provider`, `include` metadata and both modality filters in one request, and `list_models_with_include` and `list_models_filtered` are shorthands for it. `mcp_json_rpc` calls the gateway's MCP endpoint (`POST /mcp`) - build the envelope with `McpjsonrpcRequest::tools_list`, `McpjsonrpcRequest::tools_call` or `McpjsonrpcRequest::server_discover`, which fill in the `_meta` block, and the MCP headers are derived from it. It requires MCP to be exposed on the gateway - an un-exposed gateway answers `403 Forbidden` (`GatewayError::Forbidden`) - and JSON-RPC-level failures come back with `McpjsonrpcResponse::error` set rather than as a `GatewayError`. `mcp_protected_resource_metadata` fetches the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) document for that endpoint. `health_check` resolves to a `bool` and probes the gateway's root `/health` endpoint rather than the versioned API path.
 
 ```rust
 use inference_gateway_sdk::{
-    GatewayError, InferenceGatewayAPI, InferenceGatewayClient, ListModelsResponse,
-    McpjsonrpcRequest, Modality, Provider,
+    GatewayError, InferenceGatewayAPI, InferenceGatewayClient, ListModelsQuery,
+    ListModelsResponse, McpjsonrpcRequest, Modality, Provider,
 };
 use serde_json::json;
 
@@ -2601,6 +2601,17 @@ async fn main() -> Result<(), GatewayError> {
     for model in transcribers.data {
         println!("transcriber: {}", model.id);
     }
+
+    // The same discovery with include metadata, in one request.
+    let described: ListModelsResponse = client
+        .list_models_query(&ListModelsQuery {
+            provider: Some(Provider::Local),
+            include: vec!["modalities".into(), "pricing".into()],
+            input_modalities: vec![Modality::Audio],
+            output_modalities: vec![Modality::Text],
+        })
+        .await?;
+    println!("described: {}", described.data.len());
 
     // MCP tools (requires MCP exposed on the gateway).
     let listed = client
