@@ -1437,7 +1437,7 @@ Only those keys are touched. Anything else you configured for the CLI passes thr
 
 A browser indicator appears above the composer while the feature is enabled, showing **Browser connected** or **Browser disconnected**. It is hidden entirely when Browser Use is off.
 
-The extension stays connected between agent turns. A browser tool call - `browser_navigate`, `browser_click`, `browser_type`, `browser_read`, `browser_screenshot` or `browser_tabs` - travels from the session worker through the daemon to the extension, which runs it in the controlled tab. The wire contract is documented in the [OpenTask bridge protocol](/opentask/#cli-bridge-protocol).
+The extension stays connected between agent turns. A browser tool call - `browser_navigate`, `browser_click`, `browser_type`, `browser_read`, `browser_screenshot` or `browser_tabs` - travels from the session worker through the daemon to the extension, which runs it in the controlled tab - the tab the agent's first `browser_navigate` opened, never the one you are looking at. `browser_navigate` accepts only http(s) URLs, and `browser_tabs` works only after you enable **List open tabs** under **Options -> Orchestrator -> CLI Bridge** in the extension. The wire contract is documented in the [OpenTask bridge protocol](/opentask/#cli-bridge-protocol).
 
 ### One browser, many sessions
 
