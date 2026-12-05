@@ -1578,6 +1578,8 @@ The gateway then adds the provider credential, the provider's configured extra h
 
 Every other client header is dropped. This includes `Cookie`, `Forwarded`, `X-Forwarded-*`, identity headers set by an auth proxy, and provider-specific headers such as `OpenAI-Organization`, `OpenAI-Project`, `anthropic-beta` or `x-goog-user-project`. Sending them to `/proxy` has no effect - they never reach the provider.
 
+Set provider-specific headers through the provider's extra headers configuration instead. Each provider's extra headers live under `extra_headers` in the provider registry (`x-provider-configs` on the `Provider` schema in `openapi.yaml`), which the gateway compiles into its provider registry. For example, Anthropic ships with `anthropic-version: 2023-06-01`. The gateway sends these headers on every upstream request to that provider, including `/proxy` and the `/v1` endpoints. Clients that sent headers such as `anthropic-beta` or `OpenAI-Organization` through `/proxy` must move them to that configuration.
+
 #### Example: OpenAI Chat Completion
 
 ```http

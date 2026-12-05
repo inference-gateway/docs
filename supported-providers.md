@@ -134,6 +134,8 @@ Content-Type: application/json
 // Provider-specific request body
 ```
 
+The proxy forwards only an allow-list of client request headers and drops the rest, including provider-specific headers. See [Forwarded Request Headers](/api-reference/#forwarded-request-headers).
+
 ## Provider-Specific Examples
 
 ### OpenAI Provider
