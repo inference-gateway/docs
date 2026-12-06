@@ -71,13 +71,8 @@ function camelCase(id) {
   return head + rest.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
 }
 
-export function buildProviders(model, overrides) {
-  const { enumIds, configs } = model;
-  const order = Object.keys(overrides.providers);
-  const schemaIds = new Set(enumIds);
-  const overrideIds = new Set(order);
-
-  const missingOverride = enumIds.filter((id) => !overrideIds.has(id));
+function assertOverridesMatchSchema(enumIds, overrideIds) {
+  const missingOverride = enumIds.filter((id) => !overrideIds.includes(id));
   if (missingOverride.length) {
     throw new Error(
       `The schema defines provider(s) with no entry in scripts/provider-overrides.json: ` +
@@ -85,63 +80,82 @@ export function buildProviders(model, overrides) {
         `if the provider supports it) and re-run.`
     );
   }
-  const stale = order.filter((id) => !schemaIds.has(id));
+  const stale = overrideIds.filter((id) => !enumIds.includes(id));
   if (stale.length) {
     throw new Error(
       `scripts/provider-overrides.json lists provider(s) absent from the schema enum: ` +
         `${stale.join(', ')}. Remove them or fix the id.`
     );
   }
+}
 
+function supportsVision(config) {
+  return config.supports_vision === true;
+}
+
+function supportsChat(config) {
+  return config.endpoints?.chat != null;
+}
+
+function assertProviderIsRenderable(id, config, override, authLabels) {
+  if (!config) throw new Error(`Provider "${id}" has no x-provider-configs entry in the schema.`);
+  const authType = config.auth_type;
+  if (!authLabels[authType]) {
+    throw new Error(
+      `Provider "${id}" has auth_type "${authType}" with no label in overrides.authLabels.`
+    );
+  }
+  if (config.url == null) {
+    throw new Error(`Provider "${id}" is missing "url" in x-provider-configs.`);
+  }
+  if (supportsVision(config) && !override.vision) {
+    throw new Error(
+      `Provider "${id}" supports vision in the schema but has no "vision" string in overrides.`
+    );
+  }
+  if (supportsChat(config) && !override.adkExampleModel) {
+    throw new Error(
+      `Provider "${id}" has no "adkExampleModel" in overrides (required for the ADK ` +
+        `"Switching providers and models" table). Add one and re-run.`
+    );
+  }
+  if (authType === AUTH_TYPE_NONE && !override.adkKeyNote) {
+    throw new Error(
+      `Provider "${id}" has auth_type "${AUTH_TYPE_NONE}" but no "adkKeyNote" in overrides ` +
+        `(the ADK provider table's API-key cell for a keyless provider).`
+    );
+  }
+}
+
+function toProviderRecord(id, config, override, authLabels) {
+  return {
+    id,
+    url: String(config.url),
+    authType: config.auth_type,
+    authLabel: authLabels[config.auth_type],
+    supportsVision: supportsVision(config),
+    supportsChat: supportsChat(config),
+    displayName: override.displayName || id,
+    urlLabel: override.urlLabel || override.displayName || id,
+    keyLabel: override.keyLabel || override.displayName || id,
+    vision: override.vision || '',
+    adkExampleModel: override.adkExampleModel,
+    adkKeyNote: override.adkKeyNote || '',
+    envUpper: id.toUpperCase(),
+    constName: `${camelCase(id)}Settings`,
+  };
+}
+
+export function buildProviders(model, overrides) {
+  const { enumIds, configs } = model;
+  const order = Object.keys(overrides.providers);
+  assertOverridesMatchSchema(enumIds, order);
   const authLabels = overrides.authLabels || {};
-
   return order.map((id) => {
-    const cfg = configs[id];
-    if (!cfg) throw new Error(`Provider "${id}" has no x-provider-configs entry in the schema.`);
-    const ov = overrides.providers[id];
-    const authType = cfg.auth_type;
-    if (!authLabels[authType]) {
-      throw new Error(
-        `Provider "${id}" has auth_type "${authType}" with no label in overrides.authLabels.`
-      );
-    }
-    if (cfg.url == null)
-      throw new Error(`Provider "${id}" is missing "url" in x-provider-configs.`);
-    const supportsVision = cfg.supports_vision === true;
-    if (supportsVision && !ov.vision) {
-      throw new Error(
-        `Provider "${id}" supports vision in the schema but has no "vision" string in overrides.`
-      );
-    }
-    const supportsChat = cfg.endpoints != null && cfg.endpoints.chat != null;
-    if (supportsChat && !ov.adkExampleModel) {
-      throw new Error(
-        `Provider "${id}" has no "adkExampleModel" in overrides (required for the ADK ` +
-          `"Switching providers and models" table). Add one and re-run.`
-      );
-    }
-    if (authType === AUTH_TYPE_NONE && !ov.adkKeyNote) {
-      throw new Error(
-        `Provider "${id}" has auth_type "${AUTH_TYPE_NONE}" but no "adkKeyNote" in overrides ` +
-          `(the ADK provider table's API-key cell for a keyless provider).`
-      );
-    }
-    return {
-      id,
-      url: String(cfg.url),
-      authType,
-      authLabel: authLabels[authType],
-      supportsVision,
-      supportsChat,
-      displayName: ov.displayName || id,
-      urlLabel: ov.urlLabel || ov.displayName || id,
-      keyLabel: ov.keyLabel || ov.displayName || id,
-      vision: ov.vision || '',
-      adkExampleModel: ov.adkExampleModel,
-      adkKeyNote: ov.adkKeyNote || '',
-      envUpper: id.toUpperCase(),
-      constName: `${camelCase(id)}Settings`,
-    };
+    const config = configs[id];
+    const override = overrides.providers[id];
+    assertProviderIsRenderable(id, config, override, authLabels);
+    return toProviderRecord(id, config, override, authLabels);
   });
 }
 
