@@ -24,8 +24,7 @@ const LAZY_MERMAID_PRELOAD_LINK = new RegExp(
 const LAZY_MERMAID_CHUNK_PATH = new RegExp(`(?:^|/)(?:${LAZY_MERMAID_CHUNK_NAMES})`);
 const withTrailingSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 const pageLink = (url: string) => (url === '/' ? url : withTrailingSlash(url));
-const isHomeUrl = (url: string | undefined) =>
-  !url || url === '/' || url === `${HOSTNAME}/` || url === 'index' || url === '/index';
+const isHomeUrl = (url: string) => url === '';
 
 const structuredData = {
   '@context': 'https://schema.org',
@@ -84,17 +83,11 @@ export default withMermaid(
       transformItems(items) {
         return items
           .filter((item) => !item.url.endsWith('404'))
-          .map((item) => {
-            const url = item.url ? withTrailingSlash(item.url) : item.url;
-            const isHomePage = isHomeUrl(item.url) || isHomeUrl(url);
-
-            return {
-              ...item,
-              url,
-              changefreq: SITEMAP_CHANGE_FREQUENCY,
-              priority: isHomePage ? SITEMAP_HOME_PRIORITY : SITEMAP_PAGE_PRIORITY,
-            };
-          })
+          .map((item) => ({
+            ...item,
+            changefreq: SITEMAP_CHANGE_FREQUENCY,
+            priority: isHomeUrl(item.url) ? SITEMAP_HOME_PRIORITY : SITEMAP_PAGE_PRIORITY,
+          }))
           .sort((a, b) => {
             if (isHomeUrl(a.url)) return -1;
             if (isHomeUrl(b.url)) return 1;
