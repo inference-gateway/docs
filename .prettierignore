@@ -1,7 +1,4 @@
 # Build output
-.next/
-out/
-build/
 dist/
 
 # Dependencies
@@ -9,17 +6,8 @@ node_modules/
 .flox/
 .infer/
 
-# Generated files
-public/search-index.json
-public/sitemap.xml
-
-# Next.js files
-next-env.d.ts
-
 # Lock files
 bun.lock
-yarn.lock
-pnpm-lock.yaml
 
 # Generated files
 CHANGELOG.md
