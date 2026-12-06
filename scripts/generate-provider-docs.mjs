@@ -106,12 +106,14 @@ export function buildProviders(model, overrides) {
           `"Switching providers and models" table). Add one and re-run.`
       );
     }
-    if (authType === AUTH_TYPE_NONE && !ov.adkKeyNote) {
+    const isKeyless = authType === AUTH_TYPE_NONE;
+    if (isKeyless && !ov.adkKeyNote) {
       throw new Error(
         `Provider "${id}" has auth_type "${AUTH_TYPE_NONE}" but no "adkKeyNote" in overrides ` +
           `(the ADK provider table's API-key cell for a keyless provider).`
       );
     }
+    const envUpper = id.toUpperCase();
     return {
       id,
       url: String(cfg.url),
@@ -125,7 +127,9 @@ export function buildProviders(model, overrides) {
       vision: ov.vision || '',
       adkExampleModel: ov.adkExampleModel,
       adkKeyNote: ov.adkKeyNote || '',
-      envUpper: id.toUpperCase(),
+      envUpper,
+      apiUrlEnvVar: `${envUpper}_API_URL`,
+      apiKeyEnvVar: isKeyless ? null : `${envUpper}_API_KEY`,
       constName: `${camelCase(id)}Settings`,
     };
   });
@@ -157,7 +161,7 @@ export function renderProvidersTable(providers) {
 // The "Switching providers and models" table shared by rust-adk.md and
 // typescript-adk.md. One row per chat-capable provider in schema order, so
 // speech-only providers are skipped. Example models come from adkExampleModel.
-// Keyless providers (auth_type "none") show their adkKeyNote in the API-key cell.
+// Keyless providers (no apiKeyEnvVar) show their adkKeyNote in the API-key cell.
 export function renderAdkProviderTable(providers) {
   const headers = [
     'Provider',
@@ -171,7 +175,7 @@ export function renderAdkProviderTable(providers) {
       p.displayName,
       '`' + p.id + '`',
       '`' + p.adkExampleModel + '`',
-      p.authType === AUTH_TYPE_NONE ? p.adkKeyNote : '`' + p.envUpper + '_API_KEY`',
+      p.apiKeyEnvVar ? '`' + p.apiKeyEnvVar + '`' : p.adkKeyNote,
     ]);
   return formatTable(headers, rows);
 }
@@ -203,11 +207,11 @@ function joinBlocksWithBlankLine(blocks) {
 export function renderSettingsConsts(providers) {
   const blocks = providers.map((p) => {
     const entries = [
-      `  { variable: '${p.envUpper}_API_URL', description: '${p.urlLabel} API URL', defaultValue: '${p.url}' },`,
+      `  { variable: '${p.apiUrlEnvVar}', description: '${p.urlLabel} API URL', defaultValue: '${p.url}' },`,
     ];
-    if (p.authType !== AUTH_TYPE_NONE) {
+    if (p.apiKeyEnvVar) {
       entries.push(
-        `  { variable: '${p.envUpper}_API_KEY', description: '${p.keyLabel} API Key', defaultValue: '""' },`
+        `  { variable: '${p.apiKeyEnvVar}', description: '${p.keyLabel} API Key', defaultValue: '""' },`
       );
     }
     return [`const ${p.constName} = [`, ...entries, `];`];
