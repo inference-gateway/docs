@@ -2,7 +2,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { dirname, join, resolve } from 'node:path';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = dirname(SCRIPT_DIR);
@@ -20,24 +21,9 @@ export const startMarker = (key) => `GENERATED:${key} START`;
 export const endMarker = (key) => `GENERATED:${key} END`;
 export const REGION_PADDING = [''];
 
-function argValue(name) {
-  const prefix = `--${name}=`;
-  const eq = process.argv.find((a) => a.startsWith(prefix));
-  if (eq) return eq.slice(prefix.length);
-  const idx = process.argv.indexOf(`--${name}`);
-  if (idx !== -1 && process.argv[idx + 1]) return process.argv[idx + 1];
-  return undefined;
-}
-
-function schemaFilePath() {
-  return argValue('schema-file') || process.env.SCHEMA_FILE;
-}
-
-async function loadSchemaText() {
-  const file = schemaFilePath();
+async function loadSchemaText(file) {
   if (file) {
-    const path = file.startsWith('/') ? file : join(REPO_ROOT, file);
-    return readFileSync(path, 'utf8');
+    return readFileSync(resolve(REPO_ROOT, file), 'utf8');
   }
   let res;
   try {
@@ -128,6 +114,7 @@ function assertProviderIsRenderable(id, config, override, authLabels) {
 }
 
 function toProviderRecord(id, config, override, authLabels) {
+  const envUpper = id.toUpperCase();
   return {
     id,
     url: String(config.url),
@@ -141,7 +128,9 @@ function toProviderRecord(id, config, override, authLabels) {
     vision: override.vision || '',
     adkExampleModel: override.adkExampleModel,
     adkKeyNote: override.adkKeyNote || '',
-    envUpper: id.toUpperCase(),
+    envUpper,
+    apiUrlEnvVar: `${envUpper}_API_URL`,
+    apiKeyEnvVar: config.auth_type === AUTH_TYPE_NONE ? null : `${envUpper}_API_KEY`,
     constName: `${camelCase(id)}Settings`,
   };
 }
@@ -185,7 +174,7 @@ export function renderProvidersTable(providers) {
 // The "Switching providers and models" table shared by rust-adk.md and
 // typescript-adk.md. One row per chat-capable provider in schema order, so
 // speech-only providers are skipped. Example models come from adkExampleModel.
-// Keyless providers (auth_type "none") show their adkKeyNote in the API-key cell.
+// Keyless providers (no apiKeyEnvVar) show their adkKeyNote in the API-key cell.
 export function renderAdkProviderTable(providers) {
   const headers = [
     'Provider',
@@ -199,7 +188,7 @@ export function renderAdkProviderTable(providers) {
       p.displayName,
       '`' + p.id + '`',
       '`' + p.adkExampleModel + '`',
-      p.authType === AUTH_TYPE_NONE ? p.adkKeyNote : '`' + p.envUpper + '_API_KEY`',
+      p.apiKeyEnvVar ? '`' + p.apiKeyEnvVar + '`' : p.adkKeyNote,
     ]);
   return formatTable(headers, rows);
 }
@@ -231,11 +220,11 @@ function joinBlocksWithBlankLine(blocks) {
 export function renderSettingsConsts(providers) {
   const blocks = providers.map((p) => {
     const entries = [
-      `  { variable: '${p.envUpper}_API_URL', description: '${p.urlLabel} API URL', defaultValue: '${p.url}' },`,
+      `  { variable: '${p.apiUrlEnvVar}', description: '${p.urlLabel} API URL', defaultValue: '${p.url}' },`,
     ];
-    if (p.authType !== AUTH_TYPE_NONE) {
+    if (p.apiKeyEnvVar) {
       entries.push(
-        `  { variable: '${p.envUpper}_API_KEY', description: '${p.keyLabel} API Key', defaultValue: '""' },`
+        `  { variable: '${p.apiKeyEnvVar}', description: '${p.keyLabel} API Key', defaultValue: '""' },`
       );
     }
     return [`const ${p.constName} = [`, ...entries, `];`];
@@ -313,9 +302,9 @@ const REGIONS_BY_FILE = {
 
 const GENERATED_FILES = Object.keys(REGIONS_BY_FILE);
 
-async function main() {
+async function main(schemaFile) {
   const overrides = JSON.parse(readFileSync(join(SCRIPT_DIR, 'provider-overrides.json'), 'utf8'));
-  const schemaText = await loadSchemaText();
+  const schemaText = await loadSchemaText(schemaFile);
   const model = extractProviderModel(schemaText);
   const providers = buildProviders(model, overrides);
 
@@ -324,8 +313,7 @@ async function main() {
   }
   formatWithPrettier(GENERATED_FILES);
 
-  const localFile = schemaFilePath();
-  const source = localFile ? `local file ${localFile}` : SCHEMA_URL;
+  const source = schemaFile ? `local file ${schemaFile}` : SCHEMA_URL;
   console.log(
     `Generated ${providers.length} providers (${providers.map((p) => p.id).join(', ')}) ` +
       `from ${source}.`
@@ -348,14 +336,20 @@ if (import.meta.main) {
 }
 
 async function runEntrypoint() {
-  if (!process.argv.includes('--check')) {
-    await main();
+  const { values } = parseArgs({
+    args: process.argv.slice(2),
+    options: { check: { type: 'boolean' }, 'schema-file': { type: 'string' } },
+    strict: true,
+  });
+  const schemaFile = values['schema-file'] || process.env.SCHEMA_FILE;
+  if (!values.check) {
+    await main(schemaFile);
     return;
   }
   const before = new Map(
     GENERATED_FILES.map((file) => [file, readFileSync(join(REPO_ROOT, file), 'utf8')])
   );
-  await main();
+  await main(schemaFile);
   const stale = GENERATED_FILES.filter(
     (file) => readFileSync(join(REPO_ROOT, file), 'utf8') !== before.get(file)
   );

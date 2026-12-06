@@ -1,7 +1,5 @@
 import { defineConfig } from 'vitepress';
 import { withMermaid } from 'vitepress-plugin-mermaid';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 const HOSTNAME = 'https://docs.inference-gateway.com';
 const SITE_NAME = 'Inference Gateway';
@@ -101,9 +99,6 @@ export default withMermaid(
             return a.url.localeCompare(b.url);
           });
       },
-    },
-    buildEnd(siteConfig) {
-      writeFileSync(join(siteConfig.outDir, '.nojekyll'), '');
     },
     transformHtml(html) {
       return html.replace(LAZY_MERMAID_PRELOAD_LINK, '');

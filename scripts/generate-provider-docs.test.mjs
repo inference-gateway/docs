@@ -210,6 +210,8 @@ test('buildProviders accepts the valid demo inputs', () => {
       adkExampleModel: 'demo-model',
       adkKeyNote: '',
       envUpper: 'DEMO',
+      apiUrlEnvVar: 'DEMO_API_URL',
+      apiKeyEnvVar: 'DEMO_API_KEY',
       constName: 'demoSettings',
     },
   ]);
