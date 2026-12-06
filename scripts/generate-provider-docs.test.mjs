@@ -113,6 +113,110 @@ test('speech-only providers are kept out of the ADK table', () => {
   expect(renderAdkProviderTable(providers).join('\n')).not.toContain('elevenlabs');
 });
 
+function validDemoInputs() {
+  return {
+    model: {
+      enumIds: ['demo'],
+      configs: {
+        demo: { url: 'https://api.demo.test', auth_type: 'bearer', endpoints: { chat: {} } },
+      },
+    },
+    overrides: {
+      authLabels: { bearer: 'Bearer token', none: 'None' },
+      providers: { demo: { displayName: 'Demo', adkExampleModel: 'demo-model' } },
+    },
+  };
+}
+
+const INVALID_INPUTS = [
+  [
+    'a schema provider with no overrides entry',
+    ({ model }) => model.enumIds.push('extra'),
+    /schema defines provider\(s\) with no entry in scripts\/provider-overrides\.json: extra\./,
+  ],
+  [
+    'an overrides entry absent from the schema enum',
+    ({ overrides }) => {
+      overrides.providers.ghost = {};
+    },
+    /provider-overrides\.json lists provider\(s\) absent from the schema enum: ghost\./,
+  ],
+  [
+    'a provider with no schema config',
+    ({ model }) => {
+      model.configs.demo = null;
+    },
+    /Provider "demo" has no x-provider-configs entry in the schema\./,
+  ],
+  [
+    'an auth_type with no label',
+    ({ model }) => {
+      model.configs.demo.auth_type = 'oauth';
+    },
+    /Provider "demo" has auth_type "oauth" with no label in overrides\.authLabels\./,
+  ],
+  [
+    'a provider with no url',
+    ({ model }) => {
+      delete model.configs.demo.url;
+    },
+    /Provider "demo" is missing "url" in x-provider-configs\./,
+  ],
+  [
+    'a vision provider with no vision string',
+    ({ model }) => {
+      model.configs.demo.supports_vision = true;
+    },
+    /Provider "demo" supports vision in the schema but has no "vision" string in overrides\./,
+  ],
+  [
+    'a chat provider with no adkExampleModel',
+    ({ overrides }) => {
+      delete overrides.providers.demo.adkExampleModel;
+    },
+    /Provider "demo" has no "adkExampleModel" in overrides/,
+  ],
+  [
+    'a keyless provider with no adkKeyNote',
+    ({ model }) => {
+      model.configs.demo.auth_type = 'none';
+    },
+    /Provider "demo" has auth_type "none" but no "adkKeyNote" in overrides/,
+  ],
+];
+
+for (const [name, breakInputs, message] of INVALID_INPUTS) {
+  test(`buildProviders rejects ${name}`, () => {
+    const inputs = validDemoInputs();
+    breakInputs(inputs);
+    expect(() => buildProviders(inputs.model, inputs.overrides)).toThrow(message);
+  });
+}
+
+test('buildProviders accepts the valid demo inputs', () => {
+  const { model, overrides } = validDemoInputs();
+  expect(buildProviders(model, overrides)).toEqual([
+    {
+      id: 'demo',
+      url: 'https://api.demo.test',
+      authType: 'bearer',
+      authLabel: 'Bearer token',
+      supportsVision: false,
+      supportsChat: true,
+      displayName: 'Demo',
+      urlLabel: 'Demo',
+      keyLabel: 'Demo',
+      vision: '',
+      adkExampleModel: 'demo-model',
+      adkKeyNote: '',
+      envUpper: 'DEMO',
+      apiUrlEnvVar: 'DEMO_API_URL',
+      apiKeyEnvVar: 'DEMO_API_KEY',
+      constName: 'demoSettings',
+    },
+  ]);
+});
+
 test('injectRegion replaces the body of a single marked region', () => {
   const src = [
     'before',
