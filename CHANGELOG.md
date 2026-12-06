@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.2](https://github.com/inference-gateway/docs/compare/0.10.1...0.10.2) (2026-12-06)
+
+### ♻️ Improvements
+
+* drop dead GitHub Pages and Next.js build leftovers ([#1378](https://github.com/inference-gateway/docs/issues/1378)) ([8cbcf71](https://github.com/inference-gateway/docs/commit/8cbcf71969fe7f67846a44bcbe574f4be3864f82)), closes [#1372](https://github.com/inference-gateway/docs/issues/1372)
+* drop unreachable home-url branches from sitemap hook ([#1381](https://github.com/inference-gateway/docs/issues/1381)) ([b9b5b77](https://github.com/inference-gateway/docs/commit/b9b5b7733c7abba65ab2105cd886883a57884d01)), closes [#1375](https://github.com/inference-gateway/docs/issues/1375)
+* let the provider record own its API env var names ([#1379](https://github.com/inference-gateway/docs/issues/1379)) ([4466f2e](https://github.com/inference-gateway/docs/commit/4466f2e9c0230a4a50aa2c3797019bac8eb9fe38)), closes [#1376](https://github.com/inference-gateway/docs/issues/1376)
+* **scripts:** use parseArgs and path.resolve in provider generator ([#1377](https://github.com/inference-gateway/docs/issues/1377)) ([9ea83f1](https://github.com/inference-gateway/docs/commit/9ea83f1b8cf4d0aa9c6dbce3ceed87dccd3bbacb))
+* split buildProviders into reconcile, validate and map steps ([#1380](https://github.com/inference-gateway/docs/issues/1380)) ([967e029](https://github.com/inference-gateway/docs/commit/967e02902264ea1c95f441c2e353f15db5a5bece))
+
+### 🔧 Miscellaneous
+
+* **deps:** bump flox dependencies to latest ([#1371](https://github.com/inference-gateway/docs/issues/1371)) ([d26de6a](https://github.com/inference-gateway/docs/commit/d26de6a035ee8e987bba237f801de4e9df4daba8))
+
 ## [0.10.1](https://github.com/inference-gateway/docs/compare/0.10.0...0.10.1) (2026-12-05)
 
 ### 📚 Documentation
