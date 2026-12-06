@@ -2,7 +2,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { dirname, join, resolve } from 'node:path';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = dirname(SCRIPT_DIR);
@@ -20,24 +21,9 @@ export const startMarker = (key) => `GENERATED:${key} START`;
 export const endMarker = (key) => `GENERATED:${key} END`;
 export const REGION_PADDING = [''];
 
-function argValue(name) {
-  const prefix = `--${name}=`;
-  const eq = process.argv.find((a) => a.startsWith(prefix));
-  if (eq) return eq.slice(prefix.length);
-  const idx = process.argv.indexOf(`--${name}`);
-  if (idx !== -1 && process.argv[idx + 1]) return process.argv[idx + 1];
-  return undefined;
-}
-
-function schemaFilePath() {
-  return argValue('schema-file') || process.env.SCHEMA_FILE;
-}
-
-async function loadSchemaText() {
-  const file = schemaFilePath();
+async function loadSchemaText(file) {
   if (file) {
-    const path = file.startsWith('/') ? file : join(REPO_ROOT, file);
-    return readFileSync(path, 'utf8');
+    return readFileSync(resolve(REPO_ROOT, file), 'utf8');
   }
   let res;
   try {
@@ -299,9 +285,9 @@ const REGIONS_BY_FILE = {
 
 const GENERATED_FILES = Object.keys(REGIONS_BY_FILE);
 
-async function main() {
+async function main(schemaFile) {
   const overrides = JSON.parse(readFileSync(join(SCRIPT_DIR, 'provider-overrides.json'), 'utf8'));
-  const schemaText = await loadSchemaText();
+  const schemaText = await loadSchemaText(schemaFile);
   const model = extractProviderModel(schemaText);
   const providers = buildProviders(model, overrides);
 
@@ -310,8 +296,7 @@ async function main() {
   }
   formatWithPrettier(GENERATED_FILES);
 
-  const localFile = schemaFilePath();
-  const source = localFile ? `local file ${localFile}` : SCHEMA_URL;
+  const source = schemaFile ? `local file ${schemaFile}` : SCHEMA_URL;
   console.log(
     `Generated ${providers.length} providers (${providers.map((p) => p.id).join(', ')}) ` +
       `from ${source}.`
@@ -334,14 +319,20 @@ if (import.meta.main) {
 }
 
 async function runEntrypoint() {
-  if (!process.argv.includes('--check')) {
-    await main();
+  const { values } = parseArgs({
+    args: process.argv.slice(2),
+    options: { check: { type: 'boolean' }, 'schema-file': { type: 'string' } },
+    strict: true,
+  });
+  const schemaFile = values['schema-file'] || process.env.SCHEMA_FILE;
+  if (!values.check) {
+    await main(schemaFile);
     return;
   }
   const before = new Map(
     GENERATED_FILES.map((file) => [file, readFileSync(join(REPO_ROOT, file), 'utf8')])
   );
-  await main();
+  await main(schemaFile);
   const stale = GENERATED_FILES.filter(
     (file) => readFileSync(join(REPO_ROOT, file), 'utf8') !== before.get(file)
   );
