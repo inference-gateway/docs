@@ -49,7 +49,7 @@ const guardrailsSettings = [
 const serverSettings = [
   { variable: 'SERVER_HOST', description: 'Server bind address. Loopback by default. Containers must use 0.0.0.0, which the published images set for you unless an env_file or ConfigMap overrides it', defaultValue: '127.0.0.1' },
   { variable: 'SERVER_PORT', description: 'Server port', defaultValue: '8080' },
-  { variable: 'SERVER_MAX_REQUEST_BODY_SIZE', description: 'Maximum request body size in bytes (10 MiB)', defaultValue: '10485760' },
+  { variable: 'SERVER_MAX_REQUEST_BODY_SIZE', description: 'Maximum request body size in bytes (10 MiB). Applies to every endpoint, including the raw /proxy routes and /v1/chat/completions with MCP enabled, whether or not GUARDRAILS_ENABLED is set. Larger bodies get HTTP 413 Request body too large and are never forwarded upstream', defaultValue: '10485760' },
   { variable: 'SERVER_READ_TIMEOUT', description: 'Read timeout', defaultValue: '30s' },
   { variable: 'SERVER_WRITE_TIMEOUT', description: 'Write timeout', defaultValue: '30s' },
   { variable: 'SERVER_IDLE_TIMEOUT', description: 'Idle timeout', defaultValue: '120s' },
