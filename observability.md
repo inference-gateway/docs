@@ -23,12 +23,25 @@ Telemetry is opt-in. Set the following variables to expose metrics on a dedicate
 
 ```bash
 TELEMETRY_ENABLED=true
+TELEMETRY_METRICS_HOST=       # default: falls back to SERVER_HOST
 TELEMETRY_METRICS_PORT=9464   # default
 ```
 
 When enabled, the gateway exposes a Prometheus exposition endpoint at `http://<gateway>:9464/metrics`. Metrics are exported by the OpenTelemetry SDK via the Prometheus exporter, with service attributes (`service.name`, `service.version`, `deployment.environment`) attached from the gateway's runtime.
 
-The metrics port is separate from the main API port. Do not expose `9464` to the public internet. Scope it to your cluster network or behind your monitoring ingress.
+The metrics server binds `TELEMETRY_METRICS_HOST:TELEMETRY_METRICS_PORT`. An empty `TELEMETRY_METRICS_HOST` falls back to `SERVER_HOST`, so metrics follow the API's bind address:
+
+- **Release binary** - `SERVER_HOST` defaults to `127.0.0.1`, so `/metrics` is reachable on loopback only. A Prometheus on another host needs `TELEMETRY_METRICS_HOST=0.0.0.0` or a specific interface address.
+- **Container images and the operator** - both set `SERVER_HOST=0.0.0.0`, so `/metrics` already listens on every interface.
+
+To keep the API on loopback while a remote Prometheus scrapes metrics:
+
+```bash
+SERVER_HOST=127.0.0.1
+TELEMETRY_METRICS_HOST=0.0.0.0
+```
+
+The `/metrics` endpoint has no authentication. It is separate from the main API port, so `AUTH_ENABLED` does not protect it. Do not expose `9464` to the public internet. Bind it to a non-loopback address only on a network you trust, and scope it to your cluster network or behind your monitoring ingress.
 
 ### Metrics Exporter Selection
 

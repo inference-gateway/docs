@@ -1094,9 +1094,37 @@ different files - and the export plays them in `start` order. A gap between two 
 | `avatar`       | Optional. The [avatar](#avatars) this clip was rendered from - present only on an avatar clip                                        |
 | `voice_sample` | Optional. The sample the paired spoken clip was cloned from, copied here so the lane can colour the clip                             |
 | `status`       | Optional. On an avatar clip: `draft` means it still needs rendering, `done` means the mp4 at `src` is current                        |
+| `stabilize`    | Optional. Present only on a [stabilised clip](#stabilising-camera-footage) - see below                                               |
 
 So a clip plays its `src` from `offset` for `end - start` seconds. `scale`, `x`, and `y` are what
 the framing controls under the preview write. An untouched recording carries none of them.
+
+#### Stabilised clips
+
+A clip stabilised with Gyroflow plays the stabilised render at `src`
+(`media/<name>_stabilized.mp4`) and keeps what it was rendered from in a `stabilize` block. On a
+stabilised clip `status: "draft"` means it needs a new Gyroflow render.
+
+```json
+{
+  "id": "v1",
+  "src": "media/gopro_stabilized.mp4",
+  "start": 0,
+  "end": 12,
+  "status": "done",
+  "stabilize": {
+    "source": "media/gopro.mp4",
+    "preset": { "version": 2, "stabilization": { "fov": 1.0, "max_zoom": 130 } }
+  }
+}
+```
+
+| Field       | Meaning                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `source`    | The original file the render was made from                                                     |
+| `preset`    | The Gyroflow preset, verbatim - its `stabilization` block holds field of view, smoothing, etc. |
+| `project`   | Optional. A `.gyroflow` project saved next to the source, used instead of it when present      |
+| `gyro_file` | Optional. An external gyro log (`.gcsv` or `.bin`) next to the source                          |
 
 #### Colour grade
 
@@ -1338,6 +1366,49 @@ Ask for a talking avatar, a presenter, or a talking head in a Content project an
 
 This needs [Text to speech](#enabling-text-to-speech) and [Text to video](#enabling-text-to-video)
 both enabled, an ElevenLabs key, and at least one avatar in the library.
+
+### Stabilising camera footage
+
+Ask the agent to stabilise a clip ("stabilise the GoPro clip"). The `video-editing` skill renders a
+stabilised copy with the Gyroflow CLI, `media/<name>_stabilized.mp4`, and points the clip at it, so
+the export plays the steady footage and nothing else on the timeline moves. The Gyroflow preset
+stays on the clip as [`stabilize.preset`](#stabilised-clips) - field of view, smoothing, zoom limit,
+horizon lock. Edit the numbers there and press **Redo stabilisation** to render the clip again.
+
+#### Prerequisite
+
+Gyroflow is optional and only needed for stabilising. The desktop does not install it, so install
+it once yourself:
+
+| Platform | How                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| macOS    | `brew install --cask gyroflow`                                                                          |
+| Linux    | The AppImage from [gyroflow.xyz](https://gyroflow.xyz), saved on your `PATH` as `gyroflow` (executable) |
+
+Gyroflow needs a GPU - without one it manages a frame or two of 4K a minute, and the agent stops
+rather than wait. A content project's card in **Settings -> Projects** shows whether Gyroflow is
+found.
+
+#### Which footage works
+
+Gyroflow reads the motion the camera recorded in the file:
+
+- **Cameras Gyroflow reads without syncing** work straight away - GoPro 8 and later, DJI,
+  Insta360, Sony, and Blackmagic.
+- **Other cameras** go through the Gyroflow app once: open the clip there, sync it, and save the
+  project next to the clip in `media/`. The agent renders from that project from then on.
+- **Footage without gyro data**, such as a screen recording, is refused. So is footage that needs
+  sync until a Gyroflow project is saved next to it. A refusal writes nothing to `media/` and
+  leaves the timeline as it is.
+
+#### In the editor
+
+- A stabilised clip is labelled `(stabilised)` on its lane.
+- **Redo stabilisation** in the clip's inspector marks it `draft` and asks the agent to render it
+  again with its preset as it is now. Both halves of a split clip share one stabilised file, so
+  redoing one half changes the other.
+- **Redo drafts** renders draft stabilised clips again along with draft spoken and avatar clips.
+  It asks for no voice when only video clips are drafts.
 
 ### The timeline editor
 

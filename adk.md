@@ -397,6 +397,8 @@ You can register your own (`WithBackgroundTaskHandler` / `WithStreamingTaskHandl
 
 `SendMessage` is **blocking** per [A2A spec section 3.2.2](https://a2a-protocol.org/latest/specification/#322-sendmessage): the server enqueues the task and then holds the response until the task reaches a terminal state (`completed`, `failed`, `canceled`, `rejected`) or an interrupted one (`input-required`, `auth-required`). The reply therefore carries a finished task, not a `submitted` placeholder. `types.TaskState` exposes both predicates - `IsTerminal()` and `IsInterrupted()` - for handler code that needs the same classification.
 
+`DefaultTaskManager.PollTaskStatus(taskID, interval, timeout)` follows the same rule for server-side code that waits on a task. It returns the task as soon as it reaches a terminal or interrupted (`input-required` or `auth-required`) state. If the timeout elapses first it returns a `polling timed out` error, and an unknown task ID returns a task-not-found error.
+
 A client that does not want to wait sets `configuration.returnImmediately: true`, which answers with the freshly created task right away and leaves the client to poll `GetTask` (or subscribe). `configuration.historyLength` caps the number of history messages on the returned task and is honoured by `SendMessage`, `SendStreamingMessage`, `GetTask`, and `ListTasks`:
 
 ```go
@@ -706,6 +708,7 @@ resp, err := a2a.SendTask(ctx, types.MessageSendParams{
 ```
 
 - **Helper vs. literal.** `types.CreateFilePart` takes plain `string` name and media type, but the generated `types.FilePart` it builds has optional `Name` and `MediaType` (`*string`). Reading a part back means dereferencing them. Building a literal means taking addresses. `types.MessageSendParams.Message` is a required value-typed `types.Message`, as above.
+- **Deprecated aliases.** `types.NewTextPart` and `types.NewDataPart` are deprecated aliases of `types.CreateTextPart` and `types.CreateDataPart`. They still work, so existing code keeps compiling. Prefer the `Create*Part` constructors - they accept an optional trailing `metadata` argument, e.g. `types.CreateTextPart("hi", map[string]any{"source": "cli"})`.
 - **Bytes vs URI.** `fileWithBytes` (the `&encoded` argument above) is inlined as a `data:<mediaType>;base64,<bytes>` URL. `fileWithUri` - the fourth argument - is passed through unchanged, so the **provider** has to fetch it. Artifact-server URLs that only resolve inside your cluster are typically unreachable from a hosted provider. Send bytes in that case.
 - **Ordering.** Text and image parts reach the model in the order they appear in the A2A message.
 - **What is forwarded.** Only `image/*` parts on **user**-role messages. Other media types (PDF, audio) are skipped, and file parts on agent-role messages are never sent, because OpenAI-compatible assistant messages cannot carry images.
