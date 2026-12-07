@@ -1652,6 +1652,14 @@ Where:
 - `{provider}` is one of the supported providers
 - `{path}` is the path to proxy to the provider API
 
+The proxy returns `403 Forbidden` whenever `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set. Native provider payloads carry the model in provider-specific places - the request body, Gemini `models/{model}:generateContent` paths, Azure deployment paths - so the gateway refuses the raw proxy instead of trying to enforce the model policy on it. Use the `/v1` endpoints when a model policy is configured.
+
+```json
+{
+  "error": "The raw provider proxy is disabled while ALLOWED_MODELS or DISALLOWED_MODELS is set."
+}
+```
+
 #### Forwarded Request Headers
 
 The proxy forwards only an allow-list of client request headers to the provider:

@@ -145,6 +145,10 @@ resolved upstream model. To permit `fast-chat`, list `fast-chat` - not the under
 ALLOWED_MODELS=fast-chat,cheap-chat
 ```
 
+Both lists apply to every `/v1` handler, including streaming chat completions served by the
+MCP middleware. Setting either list disables the raw `/proxy/{provider}/{path}` route, which
+then returns `403`.
+
 See [General Settings](/configuration/#general-settings) for `ALLOWED_MODELS` /
 `DISALLOWED_MODELS`.
 

@@ -607,7 +607,7 @@ print('authorization servers:', metadata.authorization_servers)
 
 ### Proxy passthrough
 
-`proxy_request` forwards a raw request to a provider through the gateway's `/proxy/{provider}/{path}` route and returns the parsed JSON body as a `dict`, letting you reach provider endpoints the typed surface doesn't wrap (for example embeddings). The proxy route lives at the gateway root rather than under `/v1`, so the suffix is stripped from the base URL. Pass `method='POST'` with a `json_data` dict for write calls.
+`proxy_request` forwards a raw request to a provider through the gateway's `/proxy/{provider}/{path}` route and returns the parsed JSON body as a `dict`, letting you reach provider endpoints the typed surface doesn't wrap (for example embeddings). The proxy route lives at the gateway root rather than under `/v1`, so the suffix is stripped from the base URL. Pass `method='POST'` with a `json_data` dict for write calls. The gateway answers `403` on this route while `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set (see [Proxy Requests](/api-reference/#proxy-requests)).
 
 ```python
 from inference_gateway import InferenceGatewayClient
@@ -1195,7 +1195,7 @@ console.log('authorization servers:', metadata.authorization_servers);
 
 ### Proxy passthrough
 
-`proxy` forwards a raw request to a provider through the gateway's `/proxy/{provider}/{path}` route and returns the parsed JSON body, letting you reach provider endpoints the typed surface doesn't wrap (for example embeddings). The proxy route lives at the gateway root rather than under `/v1`, so point the client at the base host for these calls.
+`proxy` forwards a raw request to a provider through the gateway's `/proxy/{provider}/{path}` route and returns the parsed JSON body, letting you reach provider endpoints the typed surface doesn't wrap (for example embeddings). The proxy route lives at the gateway root rather than under `/v1`, so point the client at the base host for these calls. The gateway answers `403` on this route while `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set (see [Proxy Requests](/api-reference/#proxy-requests)).
 
 ```typescript
 import { InferenceGatewayClient, Provider } from '@inference-gateway/sdk';
