@@ -25,6 +25,7 @@ const generalSettings = [
 const telemetrySettings = [
   { variable: 'TELEMETRY_ENABLED', description: 'Enable OpenTelemetry metrics and tracing', defaultValue: 'false' },
   { variable: 'TELEMETRY_METRICS_PUSH_ENABLED', description: 'Enable the OTLP metrics push endpoint (POST /v1/metrics)', defaultValue: 'false' },
+  { variable: 'TELEMETRY_METRICS_HOST', description: 'Bind address for the telemetry metrics server. Unset, it falls back to SERVER_HOST. Set it to expose /metrics on a different interface than the API, for example 0.0.0.0 for Prometheus while the API stays on loopback', defaultValue: 'SERVER_HOST' },
   { variable: 'TELEMETRY_METRICS_PORT', description: 'Port for telemetry metrics server', defaultValue: '9464' },
   { variable: 'TELEMETRY_TRACING_ENABLED', description: 'Emit OpenTelemetry tracing spans (requires TELEMETRY_ENABLED)', defaultValue: 'false' },
   { variable: 'TELEMETRY_TRACING_OTLP_ENDPOINT', description: 'OTLP/HTTP endpoint for trace export', defaultValue: 'http://localhost:4318' },
