@@ -202,6 +202,8 @@ spec:
 
 `spec.server` itself defaults to `{}`, so omitting the block still yields `host: 0.0.0.0` and `port: 8080` - the API server writes them into the stored object, and `kubectl get gateways` prints `8080` in the `PORT` column without any explicit `spec.server.port`.
 
+The operator does not set `TELEMETRY_METRICS_HOST`, so the `/metrics` server binds the same address as `server.host`. With the default `0.0.0.0`, Prometheus can scrape the metrics port from inside the cluster. The endpoint has no authentication - see [Enabling Telemetry](/observability/#enabling-telemetry).
+
 #### Server timeouts (`spec.server.timeouts`)
 
 `spec.server.timeouts.read`, `write` and `idle` reach the gateway container as `SERVER_READ_TIMEOUT`, `SERVER_WRITE_TIMEOUT` and `SERVER_IDLE_TIMEOUT`:

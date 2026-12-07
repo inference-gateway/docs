@@ -25,6 +25,7 @@ const generalSettings = [
 const telemetrySettings = [
   { variable: 'TELEMETRY_ENABLED', description: 'Enable OpenTelemetry metrics and tracing', defaultValue: 'false' },
   { variable: 'TELEMETRY_METRICS_PUSH_ENABLED', description: 'Enable the OTLP metrics push endpoint (POST /v1/metrics)', defaultValue: 'false' },
+  { variable: 'TELEMETRY_METRICS_HOST', description: 'Host the Prometheus /metrics server binds to. Empty falls back to SERVER_HOST, so a loopback-bound gateway keeps its metrics on loopback. The endpoint has no authentication - bind it to a non-loopback address (e.g. 0.0.0.0) only on a network you trust', defaultValue: '"" (SERVER_HOST)' },
   { variable: 'TELEMETRY_METRICS_PORT', description: 'Port for telemetry metrics server', defaultValue: '9464' },
   { variable: 'TELEMETRY_TRACING_ENABLED', description: 'Emit OpenTelemetry tracing spans (requires TELEMETRY_ENABLED)', defaultValue: 'false' },
   { variable: 'TELEMETRY_TRACING_OTLP_ENDPOINT', description: 'OTLP/HTTP endpoint for trace export', defaultValue: 'http://localhost:4318' },
@@ -614,6 +615,7 @@ DEBUG_MAX_MESSAGES=100
 # Telemetry
 TELEMETRY_ENABLED=false
 TELEMETRY_METRICS_PUSH_ENABLED=false
+TELEMETRY_METRICS_HOST=
 TELEMETRY_METRICS_PORT=9464
 TELEMETRY_TRACING_ENABLED=false
 TELEMETRY_TRACING_OTLP_ENDPOINT=http://localhost:4318
