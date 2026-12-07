@@ -708,6 +708,7 @@ resp, err := a2a.SendTask(ctx, types.MessageSendParams{
 ```
 
 - **Helper vs. literal.** `types.CreateFilePart` takes plain `string` name and media type, but the generated `types.FilePart` it builds has optional `Name` and `MediaType` (`*string`). Reading a part back means dereferencing them. Building a literal means taking addresses. `types.MessageSendParams.Message` is a required value-typed `types.Message`, as above.
+- **Deprecated aliases.** `types.NewTextPart` and `types.NewDataPart` are deprecated aliases of `types.CreateTextPart` and `types.CreateDataPart`. They still work, so existing code keeps compiling. Prefer the `Create*Part` constructors - they accept an optional trailing `metadata` argument, e.g. `types.CreateTextPart("hi", map[string]any{"source": "cli"})`.
 - **Bytes vs URI.** `fileWithBytes` (the `&encoded` argument above) is inlined as a `data:<mediaType>;base64,<bytes>` URL. `fileWithUri` - the fourth argument - is passed through unchanged, so the **provider** has to fetch it. Artifact-server URLs that only resolve inside your cluster are typically unreachable from a hosted provider. Send bytes in that case.
 - **Ordering.** Text and image parts reach the model in the order they appear in the A2A message.
 - **What is forwarded.** Only `image/*` parts on **user**-role messages. Other media types (PDF, audio) are skipped, and file parts on agent-role messages are never sent, because OpenAI-compatible assistant messages cannot carry images.
