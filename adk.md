@@ -397,6 +397,8 @@ You can register your own (`WithBackgroundTaskHandler` / `WithStreamingTaskHandl
 
 `SendMessage` is **blocking** per [A2A spec section 3.2.2](https://a2a-protocol.org/latest/specification/#322-sendmessage): the server enqueues the task and then holds the response until the task reaches a terminal state (`completed`, `failed`, `canceled`, `rejected`) or an interrupted one (`input-required`, `auth-required`). The reply therefore carries a finished task, not a `submitted` placeholder. `types.TaskState` exposes both predicates - `IsTerminal()` and `IsInterrupted()` - for handler code that needs the same classification.
 
+`DefaultTaskManager.PollTaskStatus(taskID, interval, timeout)` follows the same rule for server-side code that waits on a task. It returns the task as soon as it reaches a terminal or interrupted (`input-required` or `auth-required`) state. If the timeout elapses first it returns a `polling timed out` error, and an unknown task ID returns a task-not-found error.
+
 A client that does not want to wait sets `configuration.returnImmediately: true`, which answers with the freshly created task right away and leaves the client to poll `GetTask` (or subscribe). `configuration.historyLength` caps the number of history messages on the returned task and is honoured by `SendMessage`, `SendStreamingMessage`, `GetTask`, and `ListTasks`:
 
 ```go
