@@ -138,6 +138,8 @@ Content-Type: application/json
 
 The proxy forwards only an allow-list of client request headers and drops the rest, including provider-specific headers. See [Forwarded Request Headers](/api-reference/#forwarded-request-headers).
 
+The proxy returns `403 Forbidden` while `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set. Native payloads carry the model in provider-specific places, so the gateway cannot enforce the model policy on them. See [Proxy Requests](/api-reference/#proxy-requests).
+
 ## Provider-Specific Examples
 
 ### OpenAI Provider

@@ -6,8 +6,8 @@ description: Complete configuration reference for Inference Gateway, covering en
 <script setup>
 const generalSettings = [
   { variable: 'ENVIRONMENT', description: 'Deployment environment', defaultValue: 'production' },
-  { variable: 'ALLOWED_MODELS', description: 'Comma-separated list of models to allow. If empty, all models will be available', defaultValue: '""' },
-  { variable: 'DISALLOWED_MODELS', description: 'Comma-separated list of models to disallow. If empty, no models will be blocked. Takes lower precedence than ALLOWED_MODELS', defaultValue: '""' },
+  { variable: 'ALLOWED_MODELS', description: 'Comma-separated list of models to allow. If empty, all models will be available. Setting it disables the raw /proxy/{provider}/{path} route, which then returns a 403', defaultValue: '""' },
+  { variable: 'DISALLOWED_MODELS', description: 'Comma-separated list of models to disallow. If empty, no models will be blocked. Takes lower precedence than ALLOWED_MODELS. Setting it disables the raw /proxy/{provider}/{path} route, which then returns a 403', defaultValue: '""' },
   { variable: 'VISION_ENABLED', description: 'Enable vision/multimodal handling for all providers. When enabled, image content is stripped from requests to models known to accept only non-image input. Unknown models are passed through. When disabled, image content is forwarded to the provider untouched', defaultValue: 'false' },
   { variable: 'IMAGES_ENABLED', description: 'Enable the Images API (POST /v1/images/generations and /v1/images/edits). When disabled, the endpoints return a 404', defaultValue: 'false' },
   { variable: 'AUDIO_ENABLED', description: 'Enable the Audio API (POST /v1/audio/speech, /v1/audio/sfx and /v1/audio/music). When disabled, the endpoints return a 404. Speech is served by the openai and elevenlabs providers and by the local llama-tts engine (local/qwen3-tts). Sound effects are served by elevenlabs and mirelo, and music by elevenlabs only. Llamacpp speech is a work in progress and not supported yet', defaultValue: 'false' },

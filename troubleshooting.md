@@ -120,7 +120,7 @@ Restart the gateway after changing it, then retry the request.
 
    Logs will then include the outbound provider request body (with content truncated per `DEBUG_CONTENT_TRUNCATE_WORDS` and `DEBUG_MAX_MESSAGES`) and the raw upstream response.
 
-2. Bypass the gateway's normalization layer and hit the provider directly using the proxy endpoint. This skips the MCP and telemetry middlewares - which only run on chat completions - and forwards the request unchanged. Authentication and the guardrails `pre_call` check still apply, so send the same bearer token you would send to `/v1/...`:
+2. Bypass the gateway's normalization layer and hit the provider directly using the proxy endpoint. This skips the MCP and telemetry middlewares - which only run on chat completions - and forwards the request unchanged. Authentication and the guardrails `pre_call` check still apply, so send the same bearer token you would send to `/v1/...`. The proxy returns `403` while `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set (see [Proxy returns 403](#proxy-returns-403-the-raw-provider-proxy-is-disabled)):
 
    ```bash
    curl -sS -X POST \
@@ -163,7 +163,21 @@ To also skip the MCP and telemetry middlewares, use the proxy endpoint instead:
 ANY /proxy/{provider}/{path}
 ```
 
-`/proxy/...` forwards the request body unchanged and only an allow-list of client headers (see [Forwarded Request Headers](/api-reference/#forwarded-request-headers)), but it is not an unauthenticated back door: the OIDC middleware skips only `/health` and the RFC 9728 protected-resource metadata path, and the guardrails `pre_call` check runs on every path. Only the MCP and telemetry middlewares are limited to chat completions. Use it for debugging only.
+`/proxy/...` forwards the request body unchanged and only an allow-list of client headers (see [Forwarded Request Headers](/api-reference/#forwarded-request-headers)), but it is not an unauthenticated back door: the OIDC middleware skips only `/health` and the RFC 9728 protected-resource metadata path, and the guardrails `pre_call` check runs on every path. Only the MCP and telemetry middlewares are limited to chat completions. Use it for debugging only. It is unavailable while `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set - see the next entry.
+
+### Proxy returns 403 "The raw provider proxy is disabled"
+
+**Symptom.** Every request to `/proxy/{provider}/{path}` fails with:
+
+```json
+{
+  "error": "The raw provider proxy is disabled while ALLOWED_MODELS or DISALLOWED_MODELS is set."
+}
+```
+
+**Likely cause.** `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set. Native provider payloads carry the model in provider-specific places - the request body, Gemini `models/{model}:generateContent` paths, Azure deployment paths - so the gateway cannot enforce the model policy on raw requests and refuses the proxy instead.
+
+**Fix.** Send the request to the matching `/v1` endpoint, which enforces the model policy. If you need the raw proxy, unset both `ALLOWED_MODELS` and `DISALLOWED_MODELS` - the two features cannot be used together.
 
 ## Configuration
 
