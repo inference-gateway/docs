@@ -154,7 +154,7 @@ Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://git
 | `client.tls.{caRef,certificateRef,keyRef}`                                                                     | TLS material for outbound provider calls. See [Mutual TLS (`clientCARef` and `spec.client.tls`)](#mutual-tls-clientcaref-and-spec-client-tls).                                             |
 | `auth.enabled` / `auth.provider` / `auth.oidc`                                                                 | Authentication. `provider` is `oidc`, `jwt`, or `basic`. See [Authentication (OIDC)](#authentication-oidc).                                                                                |
 | `providers[]`                                                                                                  | Each item: `name`, `enabled`, and an `env` list of `corev1.EnvVar`. Provider keys are passed through unchanged.                                                                            |
-| `telemetry.enabled` / `telemetry.metrics.{enabled,port}`                                                       | OpenTelemetry metrics. `metrics.port` configures the gateway process - see [Gateway Server (`spec.server`)](#gateway-server-spec-server).                                                  |
+| `telemetry.enabled` / `telemetry.metrics.{enabled,host,port}`                                                  | OpenTelemetry metrics. `metrics.host` and `metrics.port` configure the gateway process - see [Gateway Server (`spec.server`)](#gateway-server-spec-server).                                |
 | `telemetry.traces.exporter.otlp.endpoint`                                                                      | Tracing. With `telemetry.enabled: true`, it sets `TELEMETRY_TRACING_ENABLED=true` and `TELEMETRY_TRACING_OTLP_ENDPOINT` on the gateway container.                                          |
 | `mcp.enabled` / `mcp.expose` / `mcp.resourceUrl` / `mcp.toolMode` / `mcp.timeouts`                             | MCP client configuration. See [MCP Servers (`spec.mcp`)](#mcp-servers-spec-mcp).                                                                                                           |
 | `mcp.servers[]` / `mcp.serviceDiscovery`                                                                       | Static MCP servers (`name`, `url`) and discovery of `MCP` CRs by label selector. Both feed `MCP_SERVERS`. `mcp.healthCheck` tunes the gateway's health polling of all of them.             |
@@ -175,7 +175,7 @@ Provider env vars referenced via Secrets follow the standard `valueFrom.secretKe
 
 ### Gateway Server (`spec.server`)
 
-`spec.server.host`, `spec.server.port` and `spec.telemetry.metrics.port` configure the **gateway process itself**, not just the Deployment ports, probes and Service. The controller emits them as `SERVER_HOST`, `SERVER_PORT` and `TELEMETRY_METRICS_PORT` on the gateway container, so any value in the CRD's `1024`-`65535` range works - not only the defaults:
+`spec.server.host`, `spec.server.port`, `spec.telemetry.metrics.host` and `spec.telemetry.metrics.port` configure the **gateway process itself**, not just the Deployment ports, probes and Service. The controller emits them as `SERVER_HOST`, `SERVER_PORT`, `TELEMETRY_METRICS_HOST` and `TELEMETRY_METRICS_PORT` on the gateway container, so any value in the CRD's `1024`-`65535` range works - not only the defaults:
 
 ```yaml
 apiVersion: core.inference-gateway.com/v1alpha1
@@ -191,14 +191,16 @@ spec:
     enabled: true
     metrics:
       enabled: true
+      host: 0.0.0.0
       port: 9465
 ```
 
-| Field                    | Env var                  | Default   | Notes                                                                                                                              |
-| ------------------------ | ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `server.host`            | `SERVER_HOST`            | `0.0.0.0` | Bind address. Keep the default - a loopback address makes kubelet probes fail.                                                     |
-| `server.port`            | `SERVER_PORT`            | `8080`    | Also used for the single server container port (`http`, or `https` under TLS), the liveness and readiness probes, and the Service. |
-| `telemetry.metrics.port` | `TELEMETRY_METRICS_PORT` | `9464`    | Emitted only when both `telemetry.enabled` and `telemetry.metrics.enabled` are `true`.                                             |
+| Field                    | Env var                  | Default   | Notes                                                                                                                                                                                                                                             |
+| ------------------------ | ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server.host`            | `SERVER_HOST`            | `0.0.0.0` | Bind address. Keep the default - a loopback address makes kubelet probes fail.                                                                                                                                                                    |
+| `server.port`            | `SERVER_PORT`            | `8080`    | Also used for the single server container port (`http`, or `https` under TLS), the liveness and readiness probes, and the Service.                                                                                                                |
+| `telemetry.metrics.host` | `TELEMETRY_METRICS_HOST` | `0.0.0.0` | Metrics bind address, independent of `server.host`. The default keeps Prometheus and ServiceMonitor scrapes working even when `server.host` is a narrower interface. Gateway only, emitted under the same conditions as `telemetry.metrics.port`. |
+| `telemetry.metrics.port` | `TELEMETRY_METRICS_PORT` | `9464`    | Emitted only when both `telemetry.enabled` and `telemetry.metrics.enabled` are `true`.                                                                                                                                                            |
 
 `spec.server` itself defaults to `{}`, so omitting the block still yields `host: 0.0.0.0` and `port: 8080` - the API server writes them into the stored object, and `kubectl get gateways` prints `8080` in the `PORT` column without any explicit `spec.server.port`.
 
