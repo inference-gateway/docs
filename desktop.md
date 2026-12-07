@@ -98,7 +98,7 @@ Open Settings with the gear icon at the right of the top bar. A left rail lists 
 | **Secrets**       | [Values your agents' computers need](#secrets), each kept once and assigned to the computers that get it                                                                                                        |
 | **MCPs**          | [The MCP servers of `~/.infer/mcp.yaml`](#mcps) and where each one goes                                                                                                                                         |
 | **Agents**        | A2A agents the local agent can delegate to                                                                                                                                                                      |
-| **Compute**       | [The clusters](#compute) your workspaces run on, configured once each                                                                                                                                           |
+| **Compute**       | [The clusters](#compute) your workspaces run on, configured once each, and an [on-demand GPU](#on-demand-gpu)                                                                                                   |
 | **Workspaces**    | [The `infer` daemon workspaces](#workspaces) an agent can use as [its own computer](#agent-computers)                                                                                                           |
 | **Voice samples** | [WAV reference recordings](#voice-samples) for voice cloning                                                                                                                                                    |
 | **Avatars**       | [Named portraits](#avatars) used for talking-avatar renders                                                                                                                                                     |
@@ -339,6 +339,14 @@ clusters:
 ```
 
 **On an `infer` without compute support** the tab says so - `Clusters need an infer CLI with compute support. Install updates under Settings > Updates.` - and **New cluster**, **Detect clusters** and **Provision local cluster** are disabled, so the app never writes a `compute.yaml` the CLI cannot read. Workspaces that carry their own context keep working meanwhile.
+
+#### On-demand GPU
+
+**On-demand GPU**, below the clusters, rents a RunPod GPU that serves a GGUF model with llama.cpp - the same kind of compute [`infer compute gpus`](/cli/#infer-compute-gpus) rents from the terminal. Save a RunPod API key, pick a GPU type and a model, and press **Deploy GPU pod**. Once the pod is running, the gateway's [`llamacpp` provider](/supported-providers/#llamacpp-provider) points at it and the model shows up in every model picker as `llamacpp/<owner/repo:quant>`.
+
+RunPod bills the pod by the hour until it is terminated. **Terminate GPU pod** stops it, and an idle timeout terminates a pod that has served nothing for a while - but only while the app is open. Deploying and terminating restart the gateway, which cuts a reply that is streaming at that moment.
+
+See [On-demand GPU (RunPod)](https://github.com/inference-gateway/desktop/blob/main/docs/on-demand-gpu.md) in the desktop repository for the full walkthrough: the model list, the idle timeout, listing the account's pods, errors and mock mode.
 
 #### Local cluster folders
 
