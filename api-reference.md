@@ -1660,6 +1660,8 @@ The proxy returns `403 Forbidden` whenever `ALLOWED_MODELS` or `DISALLOWED_MODEL
 }
 ```
 
+The request body must fit inside `SERVER_MAX_REQUEST_BODY_SIZE` (10 MiB by default), the same limit every other endpoint enforces. A larger body gets HTTP `413` with `{"error": "Request body too large"}` and is never forwarded to the provider.
+
 #### Forwarded Request Headers
 
 The proxy forwards only an allow-list of client request headers to the provider:
