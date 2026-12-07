@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.3](https://github.com/inference-gateway/docs/compare/0.10.2...0.10.3) (2026-12-07)
+
+### 👷 CI
+
+* harden release tooling install in release workflow ([#1387](https://github.com/inference-gateway/docs/issues/1387)) ([f1091f3](https://github.com/inference-gateway/docs/commit/f1091f342a644bd55ff73b1aa368ee7eb82ecabb))
+* scope preview and release workflow token permissions ([#1386](https://github.com/inference-gateway/docs/issues/1386)) ([b64fce2](https://github.com/inference-gateway/docs/commit/b64fce2317af98157ea78aa8eb5230181be7cca9))
+
+### 📚 Documentation
+
+* add on-demand GPU to the desktop Compute tab ([#1404](https://github.com/inference-gateway/docs/issues/1404)) ([868693d](https://github.com/inference-gateway/docs/commit/868693d193d317605ec0c96b6bdb57a727b03fea))
+* document colour grading on the desktop timeline ([#1389](https://github.com/inference-gateway/docs/issues/1389)) ([d3fcb39](https://github.com/inference-gateway/docs/commit/d3fcb39b95ecdfc95ee32246ffc89d8c300a8c8b))
+* document gyroflow stabilisation in content projects ([#1388](https://github.com/inference-gateway/docs/issues/1388)) ([73179ce](https://github.com/inference-gateway/docs/commit/73179ce4cf1b95f91c1b6b8122ea59a1554d7dbf))
+* document PollTaskStatus return states in Go ADK ([#1396](https://github.com/inference-gateway/docs/issues/1396)) ([eae82be](https://github.com/inference-gateway/docs/commit/eae82be40902298509486fed14fb584fa07b9bd9))
+* document spec.telemetry.metrics.host and TELEMETRY_METRICS_HOST ([#1399](https://github.com/inference-gateway/docs/issues/1399)) ([0aa2950](https://github.com/inference-gateway/docs/commit/0aa2950edd88f087919838c1590a929fc4fe2793))
+* document TELEMETRY_METRICS_HOST and the metrics bind host ([#1397](https://github.com/inference-gateway/docs/issues/1397)) ([39333da](https://github.com/inference-gateway/docs/commit/39333da9fd35054dc3d12e4e53e55c7871d195dd))
+* note body size limit on raw proxy and mcp chat path ([#1403](https://github.com/inference-gateway/docs/issues/1403)) ([9c296ee](https://github.com/inference-gateway/docs/commit/9c296ee7717a941a4ebd4fe6c0718184e664bf3f))
+* note deprecated NewTextPart and NewDataPart aliases ([#1398](https://github.com/inference-gateway/docs/issues/1398)) ([475939b](https://github.com/inference-gateway/docs/commit/475939b949d68c1e5e5a567a02d1db29a522f770))
+* note proxy 403 when a model allow or deny list is set ([#1405](https://github.com/inference-gateway/docs/issues/1405)) ([a22d033](https://github.com/inference-gateway/docs/commit/a22d0336b8ed8d304694e28c2d9aa71caad92efc))
+
+### 🔧 Miscellaneous
+
+* **deps-dev:** bump the bun group with 4 updates ([#1393](https://github.com/inference-gateway/docs/issues/1393)) ([cdb626d](https://github.com/inference-gateway/docs/commit/cdb626d45926ba6e1c2b84adb16a981b6e655971))
+* **deps:** bump actions/setup-node ([#1392](https://github.com/inference-gateway/docs/issues/1392)) ([5f573a0](https://github.com/inference-gateway/docs/commit/5f573a0378fb00829aeab623009ad38c1464fe94))
+
 ## [0.10.2](https://github.com/inference-gateway/docs/compare/0.10.1...0.10.2) (2026-12-06)
 
 ### ♻️ Improvements
