@@ -24,11 +24,11 @@
     "@types/node": "^26.6.11",
     "husky": "^9.1.7",
     "markdownlint-cli": "^0.50.1",
-    "mermaid": "^12.3.0",
-    "prettier": "^3.10.1",
+    "mermaid": "^12.4.1",
+    "prettier": "^3.10.2",
     "vitepress": "^1.6.4",
     "vitepress-plugin-mermaid": "^2.0.17",
-    "vue": "^3.5.46",
-    "wrangler": "^4.168.0"
+    "vue": "^3.5.47",
+    "wrangler": "^4.171.0"
   }
 }

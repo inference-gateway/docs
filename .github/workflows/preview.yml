@@ -11,8 +11,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  deployments: write
 
 concurrency:
   group: preview-${{ github.event.number }}
@@ -23,6 +21,7 @@ jobs:
     name: Resolve branch alias
     if: github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
+    permissions: {}
     outputs:
       alias: ${{ steps.alias.outputs.alias }}
       url: ${{ steps.alias.outputs.url }}
@@ -39,19 +38,12 @@ jobs:
     needs: alias
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     environment:
       name: preview-pr-${{ github.event.number }}
       url: ${{ needs.alias.outputs.url }}
     steps:
-      - uses: actions/create-github-app-token@v3.4.0
-        id: app-token
-        with:
-          client-id: ${{ secrets.RELEASER_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASER_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: |
-            ${{ github.event.repository.name }}
-
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -75,6 +67,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - uses: actions/create-github-app-token@v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.RELEASER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: |
+            ${{ github.event.repository.name }}
+          permission-pull-requests: write
+
       - name: Comment preview URL
         run: |
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body ":rocket: Preview deployed: $URL"
@@ -88,6 +90,9 @@ jobs:
     needs: alias
     if: github.event.action == 'closed'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      deployments: write
     steps:
       - uses: actions/create-github-app-token@v3.4.0
         id: app-token
@@ -97,6 +102,8 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: |
             ${{ github.event.repository.name }}
+          permission-pull-requests: write
+          permission-administration: write
 
       - name: Checkout
         uses: actions/checkout@v7.0.1

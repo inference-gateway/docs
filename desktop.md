@@ -1064,6 +1064,7 @@ All times are seconds.
 | `resolution`   | Export frame as `"WxH"` - `1920x1080` (default), `1080x1920`, or `1350x1350`. Picked with the **Frame** select in the editor |
 | `fps`          | Optional. The rate the export renders at, `30` when absent. There is no control for it - the agent writes it                 |
 | `source_audio` | What to do with the recording's own audio: `transcribe`, `mute`, or `keep`                                                   |
+| `grade`        | Optional. The [colour grade](#colour-grade) every video clip starts from                                                     |
 | `tracks`       | Lanes of the timeline, each with an `id`, a `kind`, and `clips`                                                              |
 
 #### Track kinds
@@ -1089,6 +1090,7 @@ different files - and the export plays them in `start` order. A gap between two 
 | `offset`       | Optional. Where the clip starts inside its `src` file, in seconds. `0` when absent - the desktop sets it when you trim a clip's head |
 | `scale`        | Optional. A multiplier on the size that covers the export frame. `1` (the default) fills the frame and crops                         |
 | `x`, `y`       | Optional. The centre the clip is framed on, as fractions (0-1) of the frame. `0.5`, `0.5` when absent                                |
+| `grade`        | Optional. The clip's [colour grade](#colour-grade), merged over the timeline's `grade` key by key                                    |
 | `avatar`       | Optional. The [avatar](#avatars) this clip was rendered from - present only on an avatar clip                                        |
 | `voice_sample` | Optional. The sample the paired spoken clip was cloned from, copied here so the lane can colour the clip                             |
 | `status`       | Optional. On an avatar clip: `draft` means it still needs rendering, `done` means the mp4 at `src` is current                        |
@@ -1123,6 +1125,52 @@ stabilised clip `status: "draft"` means it needs a new Gyroflow render.
 | `preset`    | The Gyroflow preset, verbatim - its `stabilization` block holds field of view, smoothing, etc. |
 | `project`   | Optional. A `.gyroflow` project saved next to the source, used instead of it when present      |
 | `gyro_file` | Optional. An external gyro log (`.gcsv` or `.bin`) next to the source                          |
+
+#### Colour grade
+
+A `grade` object on the timeline is the default for every video clip. A `grade` on a video clip is
+merged over it key by key, so a clip only names what it changes.
+
+```json
+{
+  "grade": { "contrast": 1.1, "saturation": 0.9, "lut": "media/film.cube", "intensity": 0.6 },
+  "tracks": [
+    {
+      "id": "video",
+      "kind": "video",
+      "clips": [
+        {
+          "id": "v1",
+          "src": "media/demo.mov",
+          "start": 0,
+          "end": 30,
+          "grade": { "brightness": 1.2 }
+        },
+        { "id": "v2", "src": "media/screen.mov", "start": 30, "end": 42.3, "grade": { "lut": "" } }
+      ]
+    }
+  ]
+}
+```
+
+| Key          | Meaning                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `brightness` | A multiplier, 0-2. `1` leaves the picture alone                                            |
+| `contrast`   | A multiplier, 0-2. `1` leaves the picture alone                                            |
+| `saturation` | A multiplier, 0-2. `1` leaves the picture alone                                            |
+| `hue`        | A rotation in degrees, -180 to 180                                                         |
+| `lut`        | Optional. A 3D `.cube` LUT from the project's `media/` folder. `""` on a clip turns it off |
+| `intensity`  | How much of the LUT is mixed in, 0-1. `1` when absent                                      |
+
+The adjustments apply first, then the LUT. The grade is drawn by the same renderer in the preview
+and the export, so both show the same picture. Overlays and captions are not graded, nothing is
+baked into the media, and `ffmpeg` gets no colour filter.
+
+A LUT that is missing, 1D or unreadable is flagged under the grade controls and the clip draws
+without it. A webview without WebGL2 skips the LUT and says so.
+
+Ask the agent for a look and the `video-editing` skill writes `grade` objects. It never bakes a
+grade into the media.
 
 #### Avatar clips
 
@@ -1379,6 +1427,12 @@ Gyroflow reads the motion the camera recorded in the file:
 - Dragging a clip's head moves what is under it with it: `start` and `offset` rise together, so
   trimming the head cuts the beginning off instead of sliding the picture. The tail of a plain file
   clip stops at the end of its source.
+- The **Colour grade** row under the preview edits the [grade](#colour-grade) of the clip under
+  the playhead: **Brightness**, **Contrast**, **Saturation** and **Hue** sliders, a **LUT** select
+  over the pool's `.cube` files, **LUT intensity**, and **Reset**. The **Timeline** toggle switches
+  the row to the timeline-wide grade instead.
+- The media pool lists `.cube` files as LUTs. They feed the **LUT** select and do not drop on a
+  lane.
 - The **Frame** select sets `resolution`.
 - **Export** is enabled as soon as a timeline has overlay clips, even with no voice clips.
 
@@ -1389,7 +1443,7 @@ the same JSON produces the same video.
 
 1. The desktop composes each frame itself, at the timeline's `fps` and with the renderer the
    preview uses: the video clip that covers that moment, scaled and positioned by its `scale` and
-   `x`/`y`, then the overlay cards that are on screen, then the caption that covers it.
+   `x`/`y` and drawn with its [grade](#colour-grade), then the overlay cards that are on screen, then the caption that covers it.
 2. The finished frames are handed to `ffmpeg` as raw pixels, so there is no video filter in the
    export at all - no scale, no pad, no `overlay`, no `subtitles`. Captions are already part of
    the picture.

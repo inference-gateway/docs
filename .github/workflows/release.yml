@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -46,7 +46,7 @@ jobs:
           git config --global commit.signoff true
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '26'
 
@@ -62,17 +62,16 @@ jobs:
               "@semantic-release/commit-analyzer": "13.0.1",
               "@semantic-release/release-notes-generator": "14.1.1",
               "@semantic-release/changelog": "7.0.0",
-              "@semantic-release/exec": "7.1.0",
               "@semantic-release/git": "11.0.1",
               "@semantic-release/github": "12.0.11",
               "conventional-changelog-conventionalcommits": "10.4.1"
             },
             "overrides": {
-              "conventional-changelog-writer": "^9.1.0"
+              "conventional-changelog-writer": "9.3.0"
             }
           }
           EOF
-          npm install --prefix "$RUNNER_TEMP/semantic-release"
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/semantic-release"
           echo "$RUNNER_TEMP/semantic-release/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Create a release if needed
