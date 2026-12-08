@@ -273,7 +273,35 @@ Daemon -> extension, the thread's history as an [AG-UI](https://docs.ag-ui.com/)
 { "type": "MESSAGES_SNAPSHOT", "messages": [{ "role": "user", "content": "..." }] }
 ```
 
+When the conversation made model requests, a `STATE_DELTA` follows the snapshot at once with the session's totals, so a client's meters show them before the next run. It patches the same two state keys a run patches - `usage`, the cumulative token list, and `sessionStats`, the tool calls, cost and context window `RUN_FINISHED.result` also carries - and a fresh conversation sends none:
+
+```json
+{
+  "type": "STATE_DELTA",
+  "delta": [
+    {
+      "op": "add",
+      "path": "/sessionStats",
+      "value": { "totalToolCalls": 7, "cost": 0.0412, "contextWindow": 128000 }
+    },
+    {
+      "op": "add",
+      "path": "/usage",
+      "value": [
+        {
+          "model": "openai/gpt-4o",
+          "inputTokens": 4821,
+          "outputTokens": 310,
+          "cachedInputTokens": 3100
+        }
+      ]
+    }
+  ]
+}
+```
+
 - An unknown or empty `id` is ignored and no snapshot is sent.
+- A client that rebuilds its view from the `MESSAGES_SNAPSHOT` must keep or re-apply the state delta afterwards, since it arrives right behind the snapshot.
 - After the snapshot the thread's live events arrive on the same socket. Each turn is one run, `RUN_STARTED` through `RUN_FINISHED` or `RUN_ERROR`, so the panel reads busy state off the run instead of guessing from message and tool events.
 
 Extension -> daemon, to send a user message into the thread (queued if the agent is busy, exactly like typing in the TUI):
@@ -640,39 +668,39 @@ Daemon -> the thread's other clients, when the request is no longer pending:
 
 Browser and session frames specific to this transport. The AG-UI and CUSTOM events both directions share are listed under [shared event stream](/cli/#shared-event-stream).
 
-| Frame                                 | Direction        | Purpose                                                                          |
-| ------------------------------------- | ---------------- | -------------------------------------------------------------------------------- |
-| `browser_hello`                       | ext -> daemon    | Handshake with the shared token, `client`, `extension_version`                   |
-| `browser_hello_ack`                   | daemon -> ext    | Handshake accepted                                                               |
-| `browser_command`                     | daemon -> ext    | Navigate, click, type, read, screenshot, tabs                                    |
-| `browser_result`                      | ext -> daemon    | One result per command id                                                        |
-| `browser_extension_status`            | daemon -> client | `connected`, `extension_version`, `protocol_version` of the extension connection |
-| `list_conversations`                  | ext -> daemon    | Ask for a project's stored conversations                                         |
-| `conversations`                       | daemon -> ext    | Conversation list, newest-first                                                  |
-| `new_session` / `resume_conversation` | ext -> daemon    | Open a thread, answered with `MESSAGES_SNAPSHOT`                                 |
-| `user_message`                        | ext -> daemon    | Send a user message into the thread                                              |
-| `interrupt`                           | ext -> daemon    | Stop the turn currently streaming                                                |
-| `approval_response`                   | ext -> daemon    | Approve or reject a pending tool call                                            |
-| `list_skills`                         | ext -> daemon    | Ask for a project's available skills                                             |
-| `skills`                              | daemon -> ext    | Skill list with `name`, `description`, `scope`                                   |
-| `list_shortcuts`                      | client -> daemon | Ask for a project's shortcut registry                                            |
-| `shortcuts`                           | daemon -> client | Shortcut list with `name`, `description`, `usage`, `kind`, sorted by name        |
-| `list_issues`                         | client -> daemon | Ask for a project's recent open issues                                           |
-| `issues`                              | daemon -> client | Issue list with `number`, `title`, `state`, newest first                         |
-| `list_files`                          | client -> daemon | Ask for a project's files, for the `@` autocomplete                              |
-| `files`                               | daemon -> client | File path list, project-relative then `~/.infer/<path>`                          |
-| `list_tasks`                          | client -> daemon | Ask for a session's running and recently finished background jobs                |
-| `tasks`                               | daemon -> client | Job list with `id`, `kind`, `label`, `detail`, `status`, `started_at`            |
-| `cancel_task`                         | client -> daemon | Stop one background job, named in `task_id`                                      |
-| `task_cancelled`                      | daemon -> client | The job was told to stop, or `error` says why it could not be                    |
-| `list_artifacts`                      | client -> daemon | Ask for a session's artifacts and the computer's uploads, newest-first           |
-| `artifacts`                           | daemon -> client | Artifact list with `name`, `size`, `modified_at`                                 |
-| `read_artifact`                       | client -> daemon | Read one artifact of a session by file name                                      |
-| `artifact`                            | daemon -> client | The artifact's bytes in base64, capped at 64 MiB                                 |
-| `write_download`                      | client -> daemon | Push a file into the session computer's `~/.infer/artifacts/downloads/`          |
-| `download_written`                    | daemon -> client | The file's final `name`, `path` and `size`, or `error`                           |
-| `rewind_conversation`                 | client -> daemon | Drop a prompt and everything after it, named by `content` and `occurrence`       |
-| `conversation_rewound`                | daemon -> client | The conversation after the deletion, or `error` with `messages` as `null`        |
+| Frame                                 | Direction        | Purpose                                                                                                                      |
+| ------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `browser_hello`                       | ext -> daemon    | Handshake with the shared token, `client`, `extension_version`                                                               |
+| `browser_hello_ack`                   | daemon -> ext    | Handshake accepted                                                                                                           |
+| `browser_command`                     | daemon -> ext    | Navigate, click, type, read, screenshot, tabs                                                                                |
+| `browser_result`                      | ext -> daemon    | One result per command id                                                                                                    |
+| `browser_extension_status`            | daemon -> client | `connected`, `extension_version`, `protocol_version` of the extension connection                                             |
+| `list_conversations`                  | ext -> daemon    | Ask for a project's stored conversations                                                                                     |
+| `conversations`                       | daemon -> ext    | Conversation list, newest-first                                                                                              |
+| `new_session` / `resume_conversation` | ext -> daemon    | Open a thread, answered with `MESSAGES_SNAPSHOT`, then a `STATE_DELTA` on `usage` and `sessionStats` after any model request |
+| `user_message`                        | ext -> daemon    | Send a user message into the thread                                                                                          |
+| `interrupt`                           | ext -> daemon    | Stop the turn currently streaming                                                                                            |
+| `approval_response`                   | ext -> daemon    | Approve or reject a pending tool call                                                                                        |
+| `list_skills`                         | ext -> daemon    | Ask for a project's available skills                                                                                         |
+| `skills`                              | daemon -> ext    | Skill list with `name`, `description`, `scope`                                                                               |
+| `list_shortcuts`                      | client -> daemon | Ask for a project's shortcut registry                                                                                        |
+| `shortcuts`                           | daemon -> client | Shortcut list with `name`, `description`, `usage`, `kind`, sorted by name                                                    |
+| `list_issues`                         | client -> daemon | Ask for a project's recent open issues                                                                                       |
+| `issues`                              | daemon -> client | Issue list with `number`, `title`, `state`, newest first                                                                     |
+| `list_files`                          | client -> daemon | Ask for a project's files, for the `@` autocomplete                                                                          |
+| `files`                               | daemon -> client | File path list, project-relative then `~/.infer/<path>`                                                                      |
+| `list_tasks`                          | client -> daemon | Ask for a session's running and recently finished background jobs                                                            |
+| `tasks`                               | daemon -> client | Job list with `id`, `kind`, `label`, `detail`, `status`, `started_at`                                                        |
+| `cancel_task`                         | client -> daemon | Stop one background job, named in `task_id`                                                                                  |
+| `task_cancelled`                      | daemon -> client | The job was told to stop, or `error` says why it could not be                                                                |
+| `list_artifacts`                      | client -> daemon | Ask for a session's artifacts and the computer's uploads, newest-first                                                       |
+| `artifacts`                           | daemon -> client | Artifact list with `name`, `size`, `modified_at`                                                                             |
+| `read_artifact`                       | client -> daemon | Read one artifact of a session by file name                                                                                  |
+| `artifact`                            | daemon -> client | The artifact's bytes in base64, capped at 64 MiB                                                                             |
+| `write_download`                      | client -> daemon | Push a file into the session computer's `~/.infer/artifacts/downloads/`                                                      |
+| `download_written`                    | daemon -> client | The file's final `name`, `path` and `size`, or `error`                                                                       |
+| `rewind_conversation`                 | client -> daemon | Drop a prompt and everything after it, named by `content` and `occurrence`                                                   |
+| `conversation_rewound`                | daemon -> client | The conversation after the deletion, or `error` with `messages` as `null`                                                    |
 
 ## Related
 
