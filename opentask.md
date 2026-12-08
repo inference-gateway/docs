@@ -515,6 +515,40 @@ Daemon -> client, the whole file in base64:
 - `data` carries the file in **one frame, capped at 64 MiB**, the binding's frame limit. A larger file answers with `error` naming its size instead.
 - `error` replaces the payload on both replies when the directory cannot be read, the name is refused or the file is missing.
 
+Files cross the binding in both directions through two folders the CLI owns on the computer the session runs on. Both are created on first use and kept apart from the person's own downloads:
+
+- `~/.infer/artifacts/downloads/` - files a client pushed onto the computer with `write_download` below.
+- `~/.infer/artifacts/uploads/` - files the agent, or a person at the computer, stages for clients to pull. `list_artifacts` lists them next to the session's own artifacts, and `read_artifact` reads one by name when the session's artifacts dir has no file of that name. So an agent can hand a file over without saving it as a session artifact.
+
+Client -> daemon, write a file into the computer's downloads folder. This is what the [desktop app](/desktop/) sends when a file is dropped onto an agent's computer tile:
+
+```json
+{
+  "type": "write_download",
+  "project_dir": "/home/me/code/my-app",
+  "id": "<conversation id>",
+  "name": "report.pdf",
+  "data": "<base64>"
+}
+```
+
+Daemon -> client, where the file landed:
+
+```json
+{
+  "type": "download_written",
+  "id": "<conversation id>",
+  "name": "report.pdf",
+  "path": "/home/agent/.infer/artifacts/downloads/report.pdf",
+  "size": 60416
+}
+```
+
+- It runs on the worker of the workspace that **owns the session** and is relayed like `read_artifact`, as a [project-scoped request](/cli/#shared-event-stream). A teleported session takes the file in its pod, and an unreachable owner answers `RUN_ERROR` without a `runId`.
+- `name` is one file name, so a path, `..` or an empty name is refused. A name already taken gets a `-2`, `-3`, ... suffix before its extension instead of overwriting, and the reply's `name` and `path` say where the file landed.
+- `data` carries the whole file in one frame, capped at the daemon's [`max_download_mb`](/cli/#workspace-lifecycle-and-cleanup) (default `10`). The daemon the client talks to refuses a larger file with `error` naming its size and the cap before relaying it, and the owning workspace checks its own cap again. Every inbound frame is also capped at 64 MB, so a `max_download_mb` above 48 is cut by that limit.
+- `error` replaces `path` and `size` when the name is refused, the file is over the cap or the folder cannot be written.
+
 ### Conversation rewind
 
 A client can send an earlier prompt again: the worker drops that prompt and everything after it from the conversation, then runs the prompt as a new turn. This is what the [desktop app's **Resend prompt** button](/desktop/#resending-a-prompt) uses.
@@ -631,10 +665,12 @@ Browser and session frames specific to this transport. The AG-UI and CUSTOM even
 | `tasks`                               | daemon -> client | Job list with `id`, `kind`, `label`, `detail`, `status`, `started_at`            |
 | `cancel_task`                         | client -> daemon | Stop one background job, named in `task_id`                                      |
 | `task_cancelled`                      | daemon -> client | The job was told to stop, or `error` says why it could not be                    |
-| `list_artifacts`                      | client -> daemon | Ask for a session's artifacts, newest-first                                      |
+| `list_artifacts`                      | client -> daemon | Ask for a session's artifacts and the computer's uploads, newest-first           |
 | `artifacts`                           | daemon -> client | Artifact list with `name`, `size`, `modified_at`                                 |
 | `read_artifact`                       | client -> daemon | Read one artifact of a session by file name                                      |
 | `artifact`                            | daemon -> client | The artifact's bytes in base64, capped at 64 MiB                                 |
+| `write_download`                      | client -> daemon | Push a file into the session computer's `~/.infer/artifacts/downloads/`          |
+| `download_written`                    | daemon -> client | The file's final `name`, `path` and `size`, or `error`                           |
 | `rewind_conversation`                 | client -> daemon | Drop a prompt and everything after it, named by `content` and `occurrence`       |
 | `conversation_rewound`                | daemon -> client | The conversation after the deletion, or `error` with `messages` as `null`        |
 
