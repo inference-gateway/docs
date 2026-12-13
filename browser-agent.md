@@ -276,6 +276,14 @@ The Playwright browser is configured through `spec.config.browser` in `agent.yam
 
 The agent also exposes `BROWSER_HEADER_*` variables for the default request headers (Accept, Accept-Language, Accept-Encoding, DNT, Connection, Upgrade-Insecure-Requests). The agent's [README](https://github.com/inference-gateway/browser-agent#configuration) documents the complete set of browser, tool, server, capability, storage, and authentication variables.
 
+### Attach to an existing Chromium browser
+
+On the Chromium image, set `BROWSER_CDP_URL` to a browser-level Chrome DevTools Protocol endpoint on a trusted network to connect to a running browser. The agent checks the connection at startup and skips local browser installation. For the built-in Lightpanda image, the entrypoint already configures CDP. Firefox and WebKit do not support this setting.
+
+The agent creates a separate Playwright browser context and page for each session. Cookies and local storage from the browser's open desktop tabs stay in the default context. If you want the session to start with known state, place a Playwright storage-state file named `browser-state` under `BROWSER_DATA_DIR` before opening the session. Treat the file as a credential.
+
+For a quick test, set a harmless cookie in an existing tab on a fixture origin you control, then open that origin in a new agent session with no storage-state file. The agent's cookie list starts empty while the original tab retains its cookie. This distinguishes the agent's session from [the remote desktop profile](https://cloudbrowser.tv/virtual-browser#virtual-browser-profile) that the browser itself keeps for returning users.
+
 ## Related
 
 - [A2A Integration](/a2a/) - protocol overview and how agents plug into the gateway
