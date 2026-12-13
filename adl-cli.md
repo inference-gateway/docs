@@ -55,13 +55,13 @@ curl -fsSL https://raw.githubusercontent.com/inference-gateway/adl-cli/main/inst
 Install a specific version:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/inference-gateway/adl-cli/main/install.sh | bash -s -- --version v1.0.0
+curl -fsSL https://raw.githubusercontent.com/inference-gateway/adl-cli/main/install.sh | bash -s -- --version v0.68.13
 ```
 
 Custom install directory:
 
 ```bash
-INSTALL_DIR=~/bin curl -fsSL https://raw.githubusercontent.com/inference-gateway/adl-cli/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/inference-gateway/adl-cli/main/install.sh | INSTALL_DIR=~/bin bash
 ```
 
 ### Go Install
