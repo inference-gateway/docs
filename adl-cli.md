@@ -261,18 +261,25 @@ adl init my-agent \
 
 **Environment:**
 
-| Flag             | Description                                               |
-| ---------------- | --------------------------------------------------------- |
-| `--flox`         | Set `spec.development.sandbox.flox.enabled: true`         |
-| `--devcontainer` | Set `spec.development.sandbox.devcontainer.enabled: true` |
+| Flag               | Description                                                |
+| ------------------ | ---------------------------------------------------------- |
+| `--flox`           | Set `spec.development.sandbox.flox.enabled: true`          |
+| `--devcontainer`   | Set `spec.development.sandbox.devcontainer.enabled: true`  |
+| `--docker-compose` | Set `spec.development.sandbox.dockerCompose.enabled: true` |
+
+**Deployment:**
+
+| Flag           | Description                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `--deployment` | Deployment type written to `spec.deployment.type` (e.g. `kubernetes`). Empty means no deployment. |
 
 **Pipelines & AI assistants** (declarative - written into the manifest as `false` by default):
 
-| Flag   | Manifest field written                                       | Effect on `adl generate`                                 |
-| ------ | ------------------------------------------------------------ | -------------------------------------------------------- |
-| `--ai` | `spec.development.ai.orchestrators.claudecode.enabled: true` | Generates `CLAUDE.md` + `.github/workflows/claude.yml`   |
-| `--ci` | `spec.scm.ci: true`                                          | Generates `.github/workflows/ci.yml`                     |
-| `--cd` | `spec.scm.cd: true`                                          | Generates `.github/workflows/cd.yml` + `.releaserc.yaml` |
+| Flag   | Manifest field written                                       | Effect on `adl generate`                                                                       |
+| ------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `--ai` | `spec.development.ai.orchestrators.claudecode.enabled: true` | Generates `AGENTS.md` + `.github/workflows/claude.yml` and adds `claude-code` to the sandboxes |
+| `--ci` | `spec.scm.ci: true`                                          | Generates `.github/workflows/ci.yml`                                                           |
+| `--cd` | `spec.scm.cd: true`                                          | Generates `.github/workflows/cd.yml` + `.releaserc.yaml`                                       |
 
 To enable additional AI assistants (Codex, Gemini, OpenCode, Infer), edit `agent.yaml` after init - see [AI Assistants](#ai-assistants).
 
@@ -311,15 +318,18 @@ adl generate --file agent.yaml --output ./my-agent --ci --cd --deployment cloudr
 
 #### Flags
 
-| Flag               | Description                                                              | Default      |
-| ------------------ | ------------------------------------------------------------------------ | ------------ |
-| `--file`, `-f`     | ADL file to generate from                                                | `agent.yaml` |
-| `--output`, `-o`   | Output directory for generated code                                      | `.`          |
-| `--template`, `-t` | Template to use                                                          | `minimal`    |
-| `--overwrite`      | Overwrite existing files (respects `.adl-ignore`)                        | `false`      |
-| `--ci`             | Generate CI workflow (GitHub Actions). Overrides `spec.scm.ci`.          | `false`      |
-| `--cd`             | Generate CD pipeline with semantic-release. Overrides `spec.scm.cd`.     | `false`      |
-| `--deployment`     | Deployment platform: `kubernetes`, `cloudrun`, `vercel`, or `cloudflare` | -            |
+| Flag               | Description                                                                        | Default      |
+| ------------------ | ---------------------------------------------------------------------------------- | ------------ |
+| `--file`, `-f`     | ADL file to generate from                                                          | `agent.yaml` |
+| `--output`, `-o`   | Output directory for generated code                                                | `.`          |
+| `--template`, `-t` | Template to use                                                                    | `minimal`    |
+| `--overwrite`      | Overwrite existing files (respects `.adl-ignore`)                                  | `false`      |
+| `--ci`             | Generate CI workflow (GitHub Actions). Overrides `spec.scm.ci`.                    | `false`      |
+| `--cd`             | Generate CD pipeline with semantic-release. Overrides `spec.scm.cd`.               | `false`      |
+| `--deployment`     | Deployment platform: `kubernetes`, `cloudrun`, `vercel`, or `cloudflare`           | -            |
+| `--flox`           | Enable the Flox environment                                                        | `false`      |
+| `--devcontainer`   | Enable the DevContainer environment                                                | `false`      |
+| `--offline`        | Skip the skills registry. Every non-bare skill must already be in the local cache. | `false`      |
 
 > **Manifest-driven equivalents.** `--ci` and `--cd` mirror `spec.scm.ci` and `spec.scm.cd`. The CLI flag is OR-merged on top of the manifest value - passing the flag wins. Omitting it falls back to whatever the manifest declares. There is no `--ai` flag on `generate`. AI-assistant generation is entirely manifest-driven via the per-agent toggles under `spec.development.ai.orchestrators.*` (see [AI Assistants](#ai-assistants)).
 
@@ -1404,11 +1414,11 @@ development:
       enabled: true
 ```
 
-Generates `docker-compose.yml` for a containerised dev environment.
+Generates `docker-compose.yaml` for a containerised dev environment.
 
 #### AI Assistants
 
-`spec.development.ai.orchestrators` configures generation of AI-assistant documentation (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) and provisioning of coding agents inside the sandbox. Each supported agent is toggled independently via its own subsection under `orchestrators`, and **every agent is disabled by default**.
+`spec.development.ai.orchestrators` configures generation of AI-assistant documentation (a shared `AGENTS.md`) and provisioning of coding agents inside the sandbox. Each supported agent is toggled independently via its own subsection under `orchestrators`, and **every agent is disabled by default**.
 
 ```yaml
 development:
@@ -1428,16 +1438,16 @@ development:
 
 | Toggle               | Coding agent              | Docs file the agent reads | GitHub Actions workflow generated?                                                |
 | -------------------- | ------------------------- | ------------------------- | --------------------------------------------------------------------------------- |
-| `claudecode.enabled` | Anthropic Claude Code     | `CLAUDE.md`               | yes (`.github/workflows/claude.yml`, uses `anthropics/claude-code-action`)        |
+| `claudecode.enabled` | Anthropic Claude Code     | `AGENTS.md` (shared)      | yes (`.github/workflows/claude.yml`, uses `anthropics/claude-code-action`)        |
 | `codex.enabled`      | OpenAI Codex              | `AGENTS.md` (shared)      | yes (`.github/workflows/codex.yml`, uses `openai/codex-action`)                   |
-| `gemini.enabled`     | Google Gemini             | `GEMINI.md`               | yes (`.github/workflows/gemini.yml`, uses `google-github-actions/run-gemini-cli`) |
+| `gemini.enabled`     | Google Gemini             | `AGENTS.md` (shared)      | yes (`.github/workflows/gemini.yml`, uses `google-github-actions/run-gemini-cli`) |
 | `opencode.enabled`   | OpenCode                  | `AGENTS.md` (shared)      | no - docs only                                                                    |
 | `infer.enabled`      | Inference Gateway `infer` | `AGENTS.md` (shared)      | yes (`.github/workflows/infer.yml`, uses `inference-gateway/infer-action`)        |
 
 Notes:
 
-- `AGENTS.md` is generated **once** and is shared by every enabled agent that reads from it (`codex`, `opencode`, `infer`). Its contents are agent-agnostic.
-- `CLAUDE.md` and `GEMINI.md` are agent-specific and only appear when the matching toggle is on.
+- `AGENTS.md` is generated **once** when any toggle is on and is shared by every enabled agent, including `claudecode` and `gemini`. Its contents are agent-agnostic. No `CLAUDE.md` or `GEMINI.md` is generated.
+- Gemini CLI looks for `GEMINI.md` by default, so `gemini.enabled: true` also generates `.gemini/settings.json`, which points Gemini CLI at `AGENTS.md`.
 - When `claudecode.enabled: true`, the sandbox environments (Flox, DevContainer) also gain the `claude-code` CLI / extension automatically.
 - The `adl init --ai` flag is an init-time shortcut that writes `spec.development.ai.orchestrators.claudecode.enabled: true` into the manifest. Every other toggle stays `false`. Enable additional agents by editing `agent.yaml` after init.
 - The generated `.github/workflows/infer.yml` takes its model from the `INFER_MODEL` repository variable (`vars.INFER_MODEL`) - set it to a `provider/model` value such as `anthropic/claude-opus-5` and add the matching provider API key secret. When the variable is unset, [`infer-action`](/github-action/) applies its own default model. A `/model provider/name` override in the triggering issue or comment still wins for that run. The workflow also needs a GitHub App's client ID and private key in the `INFER_APP_ID` / `INFER_APP_PRIVATE_KEY` secrets (names configurable via `appIdSecret` / `appPrivateKeySecret`).
@@ -1554,8 +1564,8 @@ my-go-agent/
 │   │   ├── claude.yml              # When spec.development.ai.orchestrators.claudecode.enabled
 │   │   ├── codex.yml               # When spec.development.ai.orchestrators.codex.enabled
 │   │   ├── gemini.yml              # When spec.development.ai.orchestrators.gemini.enabled
-│   │   ├── infer.yml               # When spec.development.ai.orchestrators.infer.enabled
-│   │   └── dependabot.yml          # When spec.scm.dependabot
+│   │   └── infer.yml               # When spec.development.ai.orchestrators.infer.enabled
+│   ├── dependabot.yml              # When spec.scm.dependabot
 │   └── ISSUE_TEMPLATE/             # When spec.scm.issue_templates
 ├── .releaserc.yaml                 # When spec.scm.cd (or --cd)
 ├── k8s/
@@ -1566,9 +1576,9 @@ my-go-agent/
 ├── .flox/                          # When spec.development.sandbox.flox.enabled
 ├── .devcontainer/
 │   └── devcontainer.json           # When spec.development.sandbox.devcontainer.enabled
-├── CLAUDE.md                       # When spec.development.ai.orchestrators.claudecode.enabled
-├── AGENTS.md                       # When codex/opencode/infer enabled (shared)
-├── GEMINI.md                       # When spec.development.ai.orchestrators.gemini.enabled
+├── AGENTS.md                       # When any orchestrator is enabled (shared)
+├── .gemini/
+│   └── settings.json               # When spec.development.ai.orchestrators.gemini.enabled
 ├── .gitignore
 ├── .gitattributes                  # Marks generated files as linguist-generated
 ├── .editorconfig
@@ -1611,13 +1621,13 @@ my-rust-agent/
 ├── vercel.json                     # When --deployment vercel
 ├── .vercel/
 │   └── project.json                # When --deployment vercel
-├── CLAUDE.md                       # When spec.development.ai.orchestrators.claudecode.enabled
-├── AGENTS.md                       # When codex/opencode/infer enabled (shared)
-├── GEMINI.md                       # When spec.development.ai.orchestrators.gemini.enabled
+├── AGENTS.md                       # When any orchestrator is enabled (shared)
+├── .gemini/
+│   └── settings.json               # When spec.development.ai.orchestrators.gemini.enabled
 └── README.md
 ```
 
-> Generated files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, the per-agent workflows, `.releaserc.yaml`, etc.) are tagged `linguist-generated=true` in `.gitattributes` so they collapse in pull-request diffs.
+> Generated files (`AGENTS.md`, `.gemini/settings.json`, the per-agent workflows, `.releaserc.yaml`, etc.) are tagged `linguist-generated=true` in `.gitattributes` so they collapse in pull-request diffs.
 
 ## .adl-ignore
 
