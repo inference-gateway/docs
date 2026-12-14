@@ -21,7 +21,7 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "husky": "^9.1.7",
     "markdownlint-cli": "^0.50.1",
     "mermaid": "^12.4.1",
@@ -29,6 +29,6 @@
     "vitepress": "^1.6.4",
     "vitepress-plugin-mermaid": "^2.0.17",
     "vue": "^3.5.47",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.173.1"
   }
 }
