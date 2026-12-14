@@ -263,6 +263,7 @@ The Playwright browser is configured through `spec.config.browser` in `agent.yam
 | -------------------------------- | ------------------------------------------------------------------- | --------------------------- |
 | `BROWSER_HEADLESS`               | Run the browser headless (no visible window)                        | `true`                      |
 | `BROWSER_ENGINE`                 | Browser engine to drive                                             | `chromium`                  |
+| `BROWSER_CDP_URL`                | CDP endpoint of a running browser to use instead of launching one   | unset                       |
 | `BROWSER_STEALTH_MODE`           | Apply anti-automation-detection tweaks                              | `false`                     |
 | `BROWSER_SESSION_TIMEOUT`        | Maximum lifetime of a browser session                               | `2m`                        |
 | `BROWSER_USER_AGENT`             | User-Agent string sent with requests                                | Chrome 131 on Linux x86_64  |
@@ -275,6 +276,16 @@ The Playwright browser is configured through `spec.config.browser` in `agent.yam
 | `BROWSER_ARGS`                   | Extra Chromium launch flags (stealth, sandboxing, performance)      | see `agent.yaml`            |
 
 The agent also exposes `BROWSER_HEADER_*` variables for the default request headers (Accept, Accept-Language, Accept-Encoding, DNT, Connection, Upgrade-Insecure-Requests). The agent's [README](https://github.com/inference-gateway/browser-agent#configuration) documents the complete set of browser, tool, server, capability, storage, and authentication variables.
+
+### Attach to an existing Chromium browser
+
+On the Chromium image, set `BROWSER_CDP_URL` to the browser-level Chrome DevTools Protocol endpoint of a running Chromium browser. For Chrome started with `--remote-debugging-port`, use its HTTP address with an IP, such as `http://10.0.0.5:9222`. Chrome rejects DNS hostnames on that port. Use a full `ws://` or `wss://` endpoint as supplied.
+
+Keep the endpoint on a trusted network. A client with access to it can control the browser. The agent checks the connection at startup and skips local browser installation. The Lightpanda image configures CDP itself. Firefox and WebKit reject this setting at startup.
+
+Each task opens a separate Playwright browser context. Cookies and local storage in the browser's existing tabs stay in their original context. To start tasks with known state, save a Playwright storage-state file named `browser-state` in `BROWSER_DATA_DIR`.
+
+**Treat `browser-state` as a credential.** The default data directory is within the agent's allowed read roots. Before saving the file, set `BROWSER_DATA_DIR` to a directory writable by the service and outside all directories listed in `TOOLS_READ_ALLOWED_ROOTS`, `TOOLS_WRITE_ALLOWED_ROOTS`, and `TOOLS_EDIT_ALLOWED_ROOTS`.
 
 ## Related
 
