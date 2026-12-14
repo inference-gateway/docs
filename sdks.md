@@ -47,7 +47,7 @@ The `nvidia` provider reaches the Nvidia Nim catalog at `https://integrate.api.n
 
 The Python SDK targets Python 3.12+, uses Pydantic models for validation, and ships with both a `requests` and an `httpx` backend.
 
-- Package: [`inference-gateway`](https://pypi.org/project/inference-gateway/) (latest: `0.6.2`)
+- Package: [`inference-gateway`](https://pypi.org/project/inference-gateway/) (latest: `0.28.1`)
 - Repository: [inference-gateway/python-sdk](https://github.com/inference-gateway/python-sdk)
 - Examples: [python-sdk/examples](https://github.com/inference-gateway/python-sdk/tree/main/examples)
 
@@ -662,7 +662,7 @@ with InferenceGatewayClient(
 
 The TypeScript SDK targets Node 24.15+ and runs in any environment with `fetch` and Web Streams (Node, Deno, Bun, modern browsers, edge runtimes).
 
-- Package: [`@inference-gateway/sdk`](https://www.npmjs.com/package/@inference-gateway/sdk) (latest: `0.30.0`)
+- Package: [`@inference-gateway/sdk`](https://www.npmjs.com/package/@inference-gateway/sdk) (latest: `0.33.1`)
 - Repository: [inference-gateway/typescript-sdk](https://github.com/inference-gateway/typescript-sdk)
 - Examples: [typescript-sdk/examples](https://github.com/inference-gateway/typescript-sdk/tree/main/examples) - every example pins `^0.30.0`. The `list` example discovers MCP tools through `mcpJsonRpc` (`tools/list`) and needs the gateway started with `MCP_ENABLED=true` and `MCP_EXPOSE=true`.
 
@@ -1252,7 +1252,7 @@ const traced = client.withOptions({
 
 The Go SDK ships an idiomatic context-aware client with built-in exponential-backoff retries and header chaining.
 
-- Module: [`github.com/inference-gateway/sdk`](https://pkg.go.dev/github.com/inference-gateway/sdk) (latest: `v1.19.0`)
+- Module: [`github.com/inference-gateway/sdk`](https://pkg.go.dev/github.com/inference-gateway/sdk) (latest: `v1.51.0`)
 - Repository: [inference-gateway/sdk](https://github.com/inference-gateway/sdk)
 - Examples: [sdk/examples](https://github.com/inference-gateway/sdk/tree/main/examples)
 
@@ -1267,7 +1267,6 @@ package main
 
 import (
     "context"
-    "encoding/json"
     "fmt"
     "log"
 
@@ -1293,11 +1292,11 @@ func main() {
         log.Fatalf("generate: %v", err)
     }
 
-    var chat sdk.CreateChatCompletionResponse
-    if err := json.Unmarshal(resp.RawResponse, &chat); err != nil {
-        log.Fatalf("unmarshal: %v", err)
+    text, err := resp.Choices[0].Message.Content.AsMessageContent0()
+    if err != nil {
+        log.Fatalf("content: %v", err)
     }
-    fmt.Println(chat.Choices[0].Message.Content)
+    fmt.Println(text)
 }
 ```
 
@@ -1329,8 +1328,8 @@ for event := range events {
             continue
         }
         for _, choice := range chunk.Choices {
-            if choice.Delta.Content != "" {
-                fmt.Print(choice.Delta.Content)
+            if choice.Delta.Content != nil {
+                fmt.Print(*choice.Delta.Content)
             }
         }
     case sdk.StreamEnd:
@@ -1349,7 +1348,7 @@ tools := []sdk.ChatCompletionTool{
         Type: sdk.Function,
         Function: sdk.FunctionObject{
             Name:        "get_current_weather",
-            Description: sdk.Ptr("Get the current weather in a given location"),
+            Description: new("Get the current weather in a given location"),
             Parameters: &sdk.FunctionParameters{
                 "type": "object",
                 "properties": map[string]any{
@@ -1398,7 +1397,7 @@ options := &sdk.CreateChatCompletionRequest{
     PresencePenalty:     ptr(float32(0.0)), // -2..2, default 0
     Seed:                ptr(42),           // best-effort determinism
     User:                ptr("user-123"),   // end-user identifier
-    ReasoningEffort:     ptr(sdk.Low),      // minimal | low | medium | high
+    ReasoningEffort:     ptr(sdk.CreateChatCompletionRequestReasoningEffortLow),
 }
 
 resp, err := client.WithOptions(options).GenerateContent(
@@ -1419,25 +1418,25 @@ Three rules govern how `WithOptions` interacts with the generation calls:
 
 The full set of optional fields on `CreateChatCompletionRequest`:
 
-| Field                 | Go type                                       | Values                                             | Notes                                      |
-| --------------------- | --------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| `Temperature`         | `*float32`                                    | `0`-`2` (default `1`)                              | Higher is more random. Tune this or `TopP` |
-| `TopP`                | `*float32`                                    | `0`-`1` (default `1`)                              | Nucleus sampling mass                      |
-| `N`                   | `*int`                                        | `1`-`128` (default `1`)                            | Number of choices to generate              |
-| `Stop`                | `*CreateChatCompletionRequest_Stop`           | string or up to 4 strings                          | oneOf union - see below                    |
-| `FrequencyPenalty`    | `*float32`                                    | `-2`-`2` (default `0`)                             | Penalize tokens by existing frequency      |
-| `PresencePenalty`     | `*float32`                                    | `-2`-`2` (default `0`)                             | Penalize tokens that already appeared      |
-| `Seed`                | `*int`                                        | any integer                                        | Best-effort deterministic sampling         |
-| `Logprobs`            | `*bool`                                       | default `false`                                    | Return log probabilities of output tokens  |
-| `TopLogprobs`         | `*int`                                        | `0`-`20`                                           | Requires `Logprobs: ptr(true)`             |
-| `LogitBias`           | `*map[string]int`                             | bias `-100`-`100`                                  | Maps token ID to a sampling bias           |
-| `ResponseFormat`      | `*CreateChatCompletionRequest_ResponseFormat` | text / json_object / json_schema                   | oneOf union - see below                    |
-| `ToolChoice`          | `*ChatCompletionToolChoiceOption`             | `none` / `auto` / `required` / named               | oneOf union - see below                    |
-| `ParallelToolCalls`   | `*bool`                                       | default `true`                                     | Allow parallel function calls during tools |
-| `ReasoningEffort`     | `*CreateChatCompletionRequestReasoningEffort` | `sdk.Minimal`, `sdk.Low`, `sdk.Medium`, `sdk.High` | Reasoning models only                      |
-| `User`                | `*string`                                     | any string                                         | End-user identifier for abuse monitoring   |
-| `MaxCompletionTokens` | `*int`                                        | any integer                                        | Upper bound incl. reasoning tokens         |
-| `MaxTokens`           | `*int`                                        | any integer                                        | **Deprecated** - use `MaxCompletionTokens` |
+| Field                 | Go type                                       | Values                                                                                          | Notes                                      |
+| --------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `Temperature`         | `*float32`                                    | `0`-`2` (default `1`)                                                                           | Higher is more random. Tune this or `TopP` |
+| `TopP`                | `*float32`                                    | `0`-`1` (default `1`)                                                                           | Nucleus sampling mass                      |
+| `N`                   | `*int`                                        | `1`-`128` (default `1`)                                                                         | Number of choices to generate              |
+| `Stop`                | `*CreateChatCompletionRequest_Stop`           | string or up to 4 strings                                                                       | oneOf union - see below                    |
+| `FrequencyPenalty`    | `*float32`                                    | `-2`-`2` (default `0`)                                                                          | Penalize tokens by existing frequency      |
+| `PresencePenalty`     | `*float32`                                    | `-2`-`2` (default `0`)                                                                          | Penalize tokens that already appeared      |
+| `Seed`                | `*int`                                        | any integer                                                                                     | Best-effort deterministic sampling         |
+| `Logprobs`            | `*bool`                                       | default `false`                                                                                 | Return log probabilities of output tokens  |
+| `TopLogprobs`         | `*int`                                        | `0`-`20`                                                                                        | Requires `Logprobs: ptr(true)`             |
+| `LogitBias`           | `*map[string]int`                             | bias `-100`-`100`                                                                               | Maps token ID to a sampling bias           |
+| `ResponseFormat`      | `*CreateChatCompletionRequest_ResponseFormat` | text / json_object / json_schema                                                                | oneOf union - see below                    |
+| `ToolChoice`          | `*ChatCompletionToolChoiceOption`             | `none` / `auto` / `required` / named                                                            | oneOf union - see below                    |
+| `ParallelToolCalls`   | `*bool`                                       | default `true`                                                                                  | Allow parallel function calls during tools |
+| `ReasoningEffort`     | `*CreateChatCompletionRequestReasoningEffort` | `sdk.CreateChatCompletionRequestReasoningEffortLow` (also `...Minimal`, `...Medium`, `...High`) | Reasoning models only                      |
+| `User`                | `*string`                                     | any string                                                                                      | End-user identifier for abuse monitoring   |
+| `MaxCompletionTokens` | `*int`                                        | any integer                                                                                     | Upper bound incl. reasoning tokens         |
+| `MaxTokens`           | `*int`                                        | any integer                                                                                     | **Deprecated** - use `MaxCompletionTokens` |
 
 #### Log probabilities and logit bias
 
@@ -1895,13 +1894,12 @@ Example JSON output for a model with `include=context_window`:
 
 ### Middleware bypass
 
-`WithMiddlewareOptions` is a Go-only escape hatch that controls gateway middleware for subsequent requests. `SkipMCP` sends `X-MCP-Bypass: true` to skip MCP processing, and `DirectProvider` sends `X-Direct-Provider: true` to route straight to the upstream provider. Both flags are off by default, and the call clears any bypass header it does not set, so pass every flag you want enabled in a single call.
+`WithMiddlewareOptions` is a Go-only escape hatch that controls gateway middleware for subsequent requests. `SkipMCP` sends `X-MCP-Bypass: true` to skip MCP processing. `DirectProvider` sends `X-Direct-Provider: true`, but the gateway ignores that header, so the option has no effect. Both flags are off by default, and the call clears any bypass header it does not set.
 
 ```go
 resp, err := client.
     WithMiddlewareOptions(&sdk.MiddlewareOptions{
-        SkipMCP:        true,
-        DirectProvider: true,
+        SkipMCP: true,
     }).
     GenerateContent(
         ctx,
@@ -1913,7 +1911,7 @@ resp, err := client.
     )
 ```
 
-You can also set the headers yourself, which is handy when you only want one of them:
+You can also set the header yourself:
 
 ```go
 resp, err := client.
@@ -1921,7 +1919,7 @@ resp, err := client.
     GenerateContent(ctx, sdk.Deepseek, "deepseek/deepseek-v4-flash", messages)
 ```
 
-Both headers require a gateway build that honors them. A gateway that does not recognize the bypass runs the full middleware chain anyway. A runnable walkthrough lives in [sdk/examples/middleware-bypass](https://github.com/inference-gateway/sdk/tree/main/examples/middleware-bypass).
+A gateway build that does not recognize the bypass runs the full middleware chain anyway. A runnable walkthrough lives in [sdk/examples/middleware-bypass](https://github.com/inference-gateway/sdk/tree/main/examples/middleware-bypass).
 
 ### Custom headers
 
@@ -2030,7 +2028,7 @@ if err != nil {
 
 The Rust SDK is async-only (Tokio) and exposes the gateway over a typed `InferenceGatewayAPI` trait for easy mocking in tests.
 
-- Crate: [`inference-gateway-sdk`](https://crates.io/crates/inference-gateway-sdk) (latest: `0.23.0`)
+- Crate: [`inference-gateway-sdk`](https://crates.io/crates/inference-gateway-sdk) (latest: `0.37.1`)
 - Repository: [inference-gateway/rust-sdk](https://github.com/inference-gateway/rust-sdk)
 - Examples: [rust-sdk/examples](https://github.com/inference-gateway/rust-sdk/tree/main/examples)
 
