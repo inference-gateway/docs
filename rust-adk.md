@@ -1,6 +1,6 @@
 ---
 title: Rust ADK
-description: The Rust ADK (inference-gateway-adk) for building A2A-compatible agents in Rust. Covers the A2AServerBuilder and AgentBuilder fluent builders, the A2AClient and its typed JSON-RPC method helpers, custom function tools (with_function_tool / with_async_function_tool) and custom TaskHandler / StreamableTaskHandler implementations, OIDC bearer-token authentication (OidcJwtVerifier / AuthVerifier), TLS and mutual-TLS termination (PeerCert / ClientCertPrincipal), runtime AgentCardOverrides, the optional MCP client (McpClient / with_mcp_client) exposing the mcp_list_tools and mcp_call_tool selector tools over Streamable HTTP, the artifacts subsystem with filesystem and MinIO backends, and the full A2A_, MCP_, and ARTIFACTS_ environment-variable surface with defaults.
+description: The Rust ADK (inference-gateway-adk) for building A2A-compatible agents in Rust. Covers the A2AServerBuilder and AgentBuilder fluent builders, the A2AClient and its typed JSON-RPC method helpers, custom function tools (with_function_tool / with_async_function_tool) and custom TaskHandler / StreamableTaskHandler implementations, OIDC bearer-token authentication (OidcJwtVerifier / AuthVerifier), TLS and mutual-TLS termination (PeerCert / ClientCertPrincipal), runtime AgentCardOverrides, the optional MCP client (McpClient / with_mcp_client) exposing the mcp_list_tools and mcp_call_tool selector tools over Streamable HTTP, the artifacts subsystem with filesystem and S3 backends, and the full A2A_, MCP_, and ARTIFACTS_ environment-variable surface with defaults.
 ---
 
 # Rust ADK
@@ -17,22 +17,22 @@ Add the crate to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-inference-gateway-adk = "0.4"
+inference-gateway-adk = "0.19.1"
 ```
 
 Three optional Cargo features extend the defaults:
 
-| Feature     | Pulls in                                                                                       | Enables                                                                                               |
-| ----------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `redis`     | a Redis client                                                                                 | `RedisStorage`, selected when `A2A_QUEUE_PROVIDER=redis`.                                             |
-| `minio`     | the [`minio`](https://crates.io/crates/minio) crate                                            | `MinioArtifactStorage` for any S3-compatible store, selected when `ARTIFACTS_STORAGE_PROVIDER=minio`. |
-| `telemetry` | the OpenTelemetry OTLP crates (`opentelemetry`, `opentelemetry-otlp`, `tracing-opentelemetry`) | OTLP span export from `telemetry::init` when enabled. See [Telemetry](#telemetry).                    |
+| Feature     | Pulls in                                                                                       | Enables                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `redis`     | a Redis client                                                                                 | `RedisStorage`, selected when `A2A_QUEUE_PROVIDER=redis`.                                       |
+| `s3`        | the [`minio`](https://crates.io/crates/minio) S3 client crate                                  | `S3ArtifactStorage` for any S3-compatible store, selected when `ARTIFACTS_STORAGE_PROVIDER=s3`. |
+| `telemetry` | the OpenTelemetry OTLP crates (`opentelemetry`, `opentelemetry-otlp`, `tracing-opentelemetry`) | OTLP span export from `telemetry::init` when enabled. See [Telemetry](#telemetry).              |
 
 ```toml
-inference-gateway-adk = { version = "0.4", features = ["redis", "minio"] }
+inference-gateway-adk = { version = "0.19.1", features = ["redis", "s3"] }
 ```
 
-The crate requires Rust 1.94 or later.
+The crate requires Rust 1.99.1 or later.
 
 ## Quick start
 
@@ -365,11 +365,11 @@ let mut builder = AgentBuilder::new()
     .with_config(&config.agent_config)
     .with_system_prompt("You are a helpful assistant.");
 
-// Attach the client only when MCP is enabled. It connects and refreshes the
+// from_config returns None when MCP is disabled or MCP_SERVERS is empty. It connects and refreshes the
 // tool catalog in the background, so it never blocks startup when a server is
 // still coming up.
-if mcp_config.enable {
-    builder = builder.with_mcp_client(McpClient::from_config(&mcp_config)?);
+if let Some(client) = McpClient::from_config(&mcp_config) {
+    builder = builder.with_mcp_client(client);
 }
 
 let agent = builder.build().await?;
@@ -535,10 +535,8 @@ let response = client
             message_id: uuid::Uuid::new_v4().to_string(),
             metadata: None,
             parts: vec![Part {
-                data: None,
-                file: None,
-                metadata: None,
                 text: Some("Hello from the typed client".to_string()),
+                ..Default::default()
             }],
             reference_task_ids: vec![],
             role: Role::RoleUser,
@@ -626,7 +624,7 @@ A user message can carry image file parts alongside its text. The agent forwards
 
 ```rust
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use inference_gateway_adk::a2a_types::{FilePart, Message, Part, Role, SendMessageRequest};
+use inference_gateway_adk::a2a_types::{Message, Part, Role, SendMessageRequest};
 
 let encoded = STANDARD.encode(std::fs::read("captcha.png")?);
 
@@ -641,12 +639,9 @@ let message = Message {
             ..Default::default()
         },
         Part {
-            file: Some(FilePart {
-                file_with_bytes: Some(encoded.parse()?),
-                file_with_uri: None,
-                media_type: Some("image/png".to_string()),
-                name: Some("captcha.png".to_string()),
-            }),
+            raw: Some(encoded.parse()?),
+            media_type: Some("image/png".to_string()),
+            filename: Some("captcha.png".to_string()),
             ..Default::default()
         },
     ],
@@ -665,8 +660,8 @@ let response = client
     .await?;
 ```
 
-- **Optional metadata.** `FilePart::media_type` and `FilePart::name` are `Option<String>`, so a literal takes `Some(..)` and reading one back means matching on the `Option`. Set `media_type` on image parts - it is what the agent uses to build the `data:` URL it forwards to the model.
-- **Bytes vs URI.** `fileWithBytes` is inlined as a `data:<mediaType>;base64,<bytes>` URL. `fileWithUri` is passed through unchanged, so the **provider** has to fetch it. Artifact-server URLs that only resolve inside your cluster are typically unreachable from a hosted provider. Send bytes in that case. When both are set, the bytes win.
+- **Flat parts.** `Part` is the flat A2A v1.0.1 shape: a file part sets `raw` (base64 bytes, a `PartRaw`) or `url`, plus the optional `media_type` and `filename`. All are `Option`, so a literal takes `Some(..)`. Set `media_type` on image parts - it is what the agent uses to build the `data:` URL it forwards to the model.
+- **Bytes vs URL.** `raw` is inlined as a `data:<mediaType>;base64,<bytes>` URL. `url` is passed through unchanged, so the **provider** has to fetch it. Artifact-server URLs that only resolve inside your cluster are typically unreachable from a hosted provider. Send bytes in that case. When both are set, the bytes win.
 - **Ordering.** Text and image parts reach the model in the order they appear in the A2A message. Text-only messages are unchanged - they keep plain string content.
 - **What is forwarded.** Only `image/*` parts on **user**-role messages. Other media types (PDF, audio) are skipped, and file parts on agent-role messages are never converted, because OpenAI-compatible assistant messages cannot carry images. A message whose only part is a skipped file is dropped from the history entirely.
 - **Model.** There is no config flag for this. The operator picks the model with `A2A_AGENT_CLIENT_MODEL`, and a model without vision support rejects the request - the task ends as `failed` carrying the provider error. That is the expected outcome, not a bug.
@@ -872,11 +867,11 @@ Beyond validating bearer tokens, the ADK implements the [A2A spec, section 7](ht
 With `A2A_AUTH_ENABLED=true` the served card must declare `securitySchemes` so clients can discover how to authenticate. The `oidc_security_schemes` helper derives that declaration from the auth config at startup - keyed `"openId"` with a discovery URL built from the OIDC issuer, plus a matching `securityRequirements` entry:
 
 ```rust
-use inference_gateway_adk::{oidc_security_schemes, Config};
+use inference_gateway_adk::{Config, server::oidc_security_schemes};
 
 let config: Config = envy::prefixed("A2A_").from_env()?;
 
-let (schemes, security) = oidc_security_schemes(&config.auth);
+let (schemes, security) = oidc_security_schemes(&config.auth_config);
 card.security_schemes = schemes;
 card.security_requirements = security;
 ```
@@ -976,14 +971,14 @@ flowchart LR
     client -->|"SendStreamingMessage"| a2a
     a2a -->|"emit_file_artifact"| svc
     svc -->|"store bytes"| store
-    a2a -.->|"TaskArtifactUpdateEvent (FilePart.fileWithUri)"| client
+    a2a -.->|"TaskArtifactUpdateEvent (Part.url)"| client
     client -->|"GET /artifacts/:context/:id/:file"| artsrv
     artsrv -->|"retrieve"| store
 ```
 
-The streaming handler writes the artifact through the service into storage, attaches an `Artifact` (carrying a `FilePart` with `fileWithUri` set) to the stored task, and emits a `TaskArtifactUpdateEvent` over the SSE stream. The client treats the URI as opaque and downloads the bytes directly - either from the ADK's artifacts server or, with the S3-compatible backend, straight from the object store.
+The streaming handler writes the artifact through the service into storage, attaches an `Artifact` (carrying a `Part` with `url` set) to the stored task, and emits a `TaskArtifactUpdateEvent` over the SSE stream. The client treats the URI as opaque and downloads the bytes directly - either from the ADK's artifacts server or, with the S3-compatible backend, straight from the object store.
 
-All artifact types live behind the public exports from the crate root (`inference_gateway_adk`): `ArtifactStorage`, `FilesystemArtifactStorage`, `MinioArtifactStorage`, `ArtifactService`, `DefaultArtifactService`, `ArtifactsServer`, plus the config types `ArtifactsConfig`, `ArtifactsServerConfig`, `ArtifactsStorageConfig`, `ArtifactRetentionConfig`, and `ArtifactsStorageProvider`.
+All artifact types live behind the public exports from the crate root (`inference_gateway_adk`): `ArtifactStorage`, `FilesystemArtifactStorage`, `S3ArtifactStorage` (with the `s3` feature), `ArtifactService`, `DefaultArtifactService`, `ArtifactsServer`, plus the config types `ArtifactsConfig`, `ArtifactsServerConfig`, `ArtifactsStorageConfig`, `ArtifactRetentionConfig`, and `ArtifactsStorageProvider`.
 
 ### Storage backends
 
@@ -993,28 +988,24 @@ All artifact types live behind the public exports from the crate root (`inferenc
 
 `FilesystemArtifactStorage` is the zero-config default. It lays files out under `<base_path>/<context_id>/<artifact_id>/<filename>` and sanitizes every path segment to prevent traversal. Deleting an artifact also removes the now-empty artifact and context directories, stopping at the configured root. The artifacts HTTP server streams blobs back out of this directory with content-type inference, a `Content-Disposition` header, and HTTP byte-range support.
 
-#### S3-compatible object storage (behind the `minio` Cargo feature)
+#### S3-compatible object storage (behind the `s3` Cargo feature)
 
-`MinioArtifactStorage` implements the same `ArtifactStorage` trait against any S3-compatible object store - [RustFS](https://github.com/rustfs/rustfs), MinIO, AWS S3. It speaks the plain S3 API with path-style addressing, so the provider name and the `minio` feature flag are historical: nothing in the backend is MinIO-specific. It is gated behind the `minio` Cargo feature, which pulls in the [`minio`](https://crates.io/crates/minio) crate:
+`S3ArtifactStorage` implements the same `ArtifactStorage` trait against any S3-compatible object store - [RustFS](https://github.com/rustfs/rustfs), MinIO, AWS S3. It speaks the plain S3 API with path-style addressing. It is gated behind the `s3` Cargo feature:
 
 ```toml
 [dependencies]
-inference-gateway-adk = { version = "0.4", features = ["minio"] }
+inference-gateway-adk = { version = "0.19.1", features = ["s3"] }
 ```
 
-Selecting `ARTIFACTS_STORAGE_PROVIDER=minio` **without** compiling the `minio` feature is not an error - the builder logs a `warn!` and falls back to the filesystem store, so the `ARTIFACTS_STORAGE_*` env surface stays valid either way.
+Selecting `ARTIFACTS_STORAGE_PROVIDER=s3` **without** compiling the `s3` feature is not an error - the builder logs `ARTIFACTS_STORAGE_PROVIDER=s3 was requested but the crate was built without the s3 feature` and falls back to the filesystem store. Any provider value other than `filesystem` or `s3` fails to load with `ARTIFACTS_STORAGE_PROVIDER must be filesystem or s3`.
 
-On startup `MinioArtifactStorage::from_config` checks for the target bucket and creates it if missing. With `ARTIFACTS_STORAGE_BASE_URL` pointed at the object store's endpoint, `url(...)` emits a path-style `http://<endpoint>/<bucket>/<context_id>/<artifact_id>/<filename>` so clients download **directly from the object store**, bypassing the ADK's artifacts HTTP server entirely - the way you would offload bulk transfer in production. See [Production notes](#production-notes) for the private-bucket trade-off.
-
-::: warning The example compose stack still runs `minio/minio`
-The `minio/minio` server image is archived upstream. For a new deployment pick a maintained S3-compatible server - the Go ADK's [`artifacts-s3` example](/adk/#s3-compatible-storage-with-rustfs) uses RustFS, which needs no bucket-init container because the backend creates the bucket itself. Only the compose service and the four `ARTIFACTS_STORAGE_*` connection vars change. The ADK code and the `ARTIFACTS_STORAGE_PROVIDER=minio` value stay as they are.
-:::
+On startup `S3ArtifactStorage::from_config` checks for the target bucket and creates it if missing. With `ARTIFACTS_STORAGE_BASE_URL` pointed at the object store's endpoint, `url(...)` emits a path-style `http://<endpoint>/<bucket>/<context_id>/<artifact_id>/<filename>` so clients download **directly from the object store**, bypassing the ADK's artifacts HTTP server entirely - the way you would offload bulk transfer in production. See [Production notes](#production-notes) for the private-bucket trade-off.
 
 ### The artifact service
 
 `ArtifactService` is the helper layer between your handler and the storage backend. The bundled `DefaultArtifactService` covers the full artifact lifecycle:
 
-- `create_text_artifact`, `create_file_artifact`, `create_uri_artifact`, and `create_data_artifact` - mint the different `Part` kinds. File and data artifacts are persisted to storage and returned as a `FilePart` with `fileWithUri` set (data artifacts also serialize as A2A `DataPart`s).
+- `create_text_artifact`, `create_file_artifact`, `create_uri_artifact`, and `create_data_artifact` - mint the different `Part` kinds. File and data artifacts are persisted to storage and returned as a `Part` with `url` set (data artifacts also carry the structured `data`).
 - `add_artifact_to_task` - attach a created `Artifact` to a stored task so it is included in `GetTask` responses.
 - `retrieve` / `exists` / `cleanup` - read-side and retention helpers used by the artifacts server and the background cleanup loop. `create_file_artifact`, `retrieve`, and `exists` take the `contextId` the artifact belongs to.
 
@@ -1094,7 +1085,7 @@ let config = Config {
 
 Streaming task handlers mint artifacts mid-stream through the `StreamEmitter`:
 
-- `emit_file_artifact(task_id, context_id, filename, bytes, content_type, last_chunk)` - persists raw bytes and emits a file artifact whose `FilePart.fileWithUri` points at the artifacts server (URL prefix taken from `ARTIFACTS_STORAGE_BASE_URL`).
+- `emit_file_artifact(task_id, context_id, filename, bytes, content_type, last_chunk)` - persists raw bytes and emits a file artifact whose `Part.url` points at the artifacts server (URL prefix taken from `ARTIFACTS_STORAGE_BASE_URL`).
 - `emit_data_artifact(...)` - emits a structured-data artifact as an A2A `DataPart`.
 
 Both routes write to storage, attach the `Artifact` to the stored task, and publish a `TaskArtifactUpdateEvent` to the SSE stream. The following handler emits a one-shot text report as `report.txt`:
@@ -1116,19 +1107,20 @@ impl StreamableTaskHandler for ReportHandler {
     ) -> anyhow::Result<()> {
         // 1. Announce that work has started.
         emitter
-            .emit_status(&task.id, &task.context_id, TaskState::TaskStateWorking, None, false)
+            .emit_status(&task.id, task.context_id_str(), TaskState::TaskStateWorking, None)
             .await?;
 
         // 2. Produce and persist a file artifact. The trailing `true`
         //    marks this as the final (and only) chunk of the artifact.
         let report = format!(
             "# Generated Report\n\nTask id: {}\nContext id: {}\n",
-            task.id, task.context_id,
+            task.id,
+            task.context_id_str(),
         );
         emitter
             .emit_file_artifact(
                 &task.id,
-                &task.context_id,
+                task.context_id_str(),
                 "report.txt",
                 report.into_bytes(),
                 Some("text/plain"),
@@ -1138,37 +1130,37 @@ impl StreamableTaskHandler for ReportHandler {
 
         // 3. Close out the task.
         emitter
-            .emit_status(&task.id, &task.context_id, TaskState::TaskStateCompleted, None, true)
+            .emit_status(&task.id, task.context_id_str(), TaskState::TaskStateCompleted, None)
             .await
     }
 }
 ```
 
-Wire the handler into the builder with `.with_streaming_task_handler(ReportHandler)`. The client opens `SendStreamingMessage`, reads the `FilePart.fileWithUri` off the `TaskArtifactUpdateEvent`, and fetches it with a plain HTTP GET - it never needs to know about artifact IDs or storage layout.
+Wire the handler into the builder with `.with_streaming_task_handler(ReportHandler)`. The client opens `SendStreamingMessage`, reads the `Part.url` off the `TaskArtifactUpdateEvent`, and fetches it with a plain HTTP GET - it never needs to know about artifact IDs or storage layout.
 
 ### Artifacts configuration reference
 
 The artifacts subsystem is configured entirely through the `ARTIFACTS_*` environment-variable surface, loaded via `envy::prefixed("ARTIFACTS_").from_env::<ArtifactsConfig>()`. Every value falls back to the default below when unset.
 
-| Variable                               | Default                 | Description                                                                                                                                            |
-| -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ARTIFACTS_ENABLED`                    | `false`                 | Master switch. When `true`, `A2AServer::serve(...)` spawns the artifacts server and retention loop.                                                    |
-| `ARTIFACTS_SERVER_HOST`                | `0.0.0.0`               | Bind address of the artifacts HTTP server.                                                                                                             |
-| `ARTIFACTS_SERVER_PORT`                | `8081`                  | Port of the artifacts HTTP server.                                                                                                                     |
-| `ARTIFACTS_SERVER_READ_TIMEOUT`        | `30s`                   | Parsed but not yet applied - `ArtifactsServer` sets no read timeout.                                                                                   |
-| `ARTIFACTS_SERVER_WRITE_TIMEOUT`       | `30s`                   | Parsed but not yet applied - `ArtifactsServer` sets no write timeout.                                                                                  |
-| `ARTIFACTS_STORAGE_PROVIDER`           | `filesystem`            | `filesystem` or `minio`. The `minio` provider requires the `minio` Cargo feature. Without it, requests fall back to filesystem storage with a `warn!`. |
-| `ARTIFACTS_STORAGE_BASE_PATH`          | `./artifacts`           | On-disk root for the `filesystem` provider.                                                                                                            |
-| `ARTIFACTS_STORAGE_BASE_URL`           | `http://localhost:8081` | Public URL prefix baked into file artifact URIs. Point it at wherever the artifacts server (or the object store's endpoint) is externally reachable.   |
-| `ARTIFACTS_STORAGE_ENDPOINT`           | unset                   | S3 endpoint URL. A `https://` scheme implies SSL.                                                                                                      |
-| `ARTIFACTS_STORAGE_ACCESS_KEY`         | unset                   | S3 access key.                                                                                                                                         |
-| `ARTIFACTS_STORAGE_SECRET_KEY`         | unset                   | S3 secret key.                                                                                                                                         |
-| `ARTIFACTS_STORAGE_BUCKET_NAME`        | unset                   | Target bucket. Created on startup if missing.                                                                                                          |
-| `ARTIFACTS_STORAGE_REGION`             | unset                   | S3 region.                                                                                                                                             |
-| `ARTIFACTS_STORAGE_USE_SSL`            | `false`                 | Whether to use TLS when talking to the S3 endpoint.                                                                                                    |
-| `ARTIFACTS_RETENTION_MAX_ARTIFACTS`    | `5`                     | Cap on artifacts kept **per `contextId`** (matching the Go ADK). The oldest beyond the cap are pruned. `0` means unlimited.                            |
-| `ARTIFACTS_RETENTION_MAX_AGE`          | `168h`                  | Maximum age before an artifact is pruned.                                                                                                              |
-| `ARTIFACTS_RETENTION_CLEANUP_INTERVAL` | `24h`                   | Frequency of the retention loop.                                                                                                                       |
+| Variable                               | Default                 | Description                                                                                                                                          |
+| -------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ARTIFACTS_ENABLED`                    | `false`                 | Master switch. When `true`, `A2AServer::serve(...)` spawns the artifacts server and retention loop.                                                  |
+| `ARTIFACTS_SERVER_HOST`                | `0.0.0.0`               | Bind address of the artifacts HTTP server.                                                                                                           |
+| `ARTIFACTS_SERVER_PORT`                | `8081`                  | Port of the artifacts HTTP server.                                                                                                                   |
+| `ARTIFACTS_SERVER_READ_TIMEOUT`        | `30s`                   | Parsed but not yet applied - `ArtifactsServer` sets no read timeout.                                                                                 |
+| `ARTIFACTS_SERVER_WRITE_TIMEOUT`       | `30s`                   | Parsed but not yet applied - `ArtifactsServer` sets no write timeout.                                                                                |
+| `ARTIFACTS_STORAGE_PROVIDER`           | `filesystem`            | `filesystem` or `s3`. The `s3` provider requires the `s3` Cargo feature. Without it, requests fall back to filesystem storage with a `warn!`.        |
+| `ARTIFACTS_STORAGE_BASE_PATH`          | `./artifacts`           | On-disk root for the `filesystem` provider.                                                                                                          |
+| `ARTIFACTS_STORAGE_BASE_URL`           | `http://localhost:8081` | Public URL prefix baked into file artifact URIs. Point it at wherever the artifacts server (or the object store's endpoint) is externally reachable. |
+| `ARTIFACTS_STORAGE_ENDPOINT`           | unset                   | S3 endpoint URL. A `https://` scheme implies SSL.                                                                                                    |
+| `ARTIFACTS_STORAGE_ACCESS_KEY`         | unset                   | S3 access key.                                                                                                                                       |
+| `ARTIFACTS_STORAGE_SECRET_KEY`         | unset                   | S3 secret key.                                                                                                                                       |
+| `ARTIFACTS_STORAGE_BUCKET_NAME`        | unset                   | Target bucket. Created on startup if missing.                                                                                                        |
+| `ARTIFACTS_STORAGE_REGION`             | unset                   | S3 region.                                                                                                                                           |
+| `ARTIFACTS_STORAGE_USE_SSL`            | `false`                 | Whether to use TLS when talking to the S3 endpoint.                                                                                                  |
+| `ARTIFACTS_RETENTION_MAX_ARTIFACTS`    | `5`                     | Cap on artifacts kept **per `contextId`** (matching the Go ADK). The oldest beyond the cap are pruned. `0` means unlimited.                          |
+| `ARTIFACTS_RETENTION_MAX_AGE`          | `168h`                  | Maximum age before an artifact is pruned.                                                                                                            |
+| `ARTIFACTS_RETENTION_CLEANUP_INTERVAL` | `24h`                   | Frequency of the retention loop.                                                                                                                     |
 
 `ARTIFACTS_RETENTION_MAX_ARTIFACTS` is **store-wide** here: each cleanup run keeps the newest N artifacts across the whole store and prunes the oldest beyond that, regardless of `contextId`. The [Go ADK](/adk/#artifact-retention) shares the variable name and the default of `5` but applies it **per context**, so the same value retains more artifacts there.
 
@@ -1199,7 +1191,7 @@ services:
       ARTIFACTS_SERVER_PORT: '8088'
       ARTIFACTS_STORAGE_PROVIDER: filesystem
       ARTIFACTS_STORAGE_BASE_PATH: /data/artifacts
-      # Baked into FilePart.fileWithUri. Uses the Docker service name so the
+      # Baked into the file part url. Uses the Docker service name so the
       # client container can resolve it; host-side curl still works via 8088.
       ARTIFACTS_STORAGE_BASE_URL: http://server:8088
       ARTIFACTS_RETENTION_MAX_ARTIFACTS: '5'
@@ -1220,53 +1212,10 @@ No `.env` and no provider keys are required. The filesystem provider lays files 
 
 ### Example: S3-compatible backend
 
-[`examples/artifacts-minio`](https://github.com/inference-gateway/rust-adk/tree/main/examples/artifacts-minio) demonstrates the same flow against an object store, with `FilePart.fileWithUri` pointing **directly at the bucket**. The compose stack adds a `minio/minio` service plus a one-shot `minio/mc` init container that creates the `artifacts` bucket with an anonymous-download policy, and builds the server with `CARGO_FEATURES=minio`.
+[`examples/artifacts-s3`](https://github.com/inference-gateway/rust-adk/tree/main/examples/artifacts-s3) demonstrates the same flow against a [RustFS](https://github.com/rustfs/rustfs) object store. A2A JSON-RPC runs on `:8089` and the artifacts server on `:8090`. The bucket stays private: the file part `url` points at the artifacts server, which proxies each download from RustFS. No bucket-init container is needed, because `S3ArtifactStorage::from_config` creates the `artifacts` bucket itself.
 
 ```yaml
-# examples/artifacts-minio/docker-compose.yaml (excerpt)
-services:
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ':9001'
-    ports:
-      - '9000:9000' # MinIO API
-      - '9001:9001' # MinIO console
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-
-  createbucket:
-    image: minio/mc:latest
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        /usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin &&
-        /usr/bin/mc mb --ignore-existing local/artifacts &&
-        /usr/bin/mc anonymous set download local/artifacts &&
-        exit 0
-
-  server:
-    build:
-      args:
-        CARGO_FEATURES: minio # compiles the `minio` crate in
-    environment:
-      ARTIFACTS_STORAGE_ENDPOINT: http://minio:9000
-      ARTIFACTS_STORAGE_ACCESS_KEY: minioadmin
-      ARTIFACTS_STORAGE_SECRET_KEY: minioadmin
-      ARTIFACTS_STORAGE_BUCKET_NAME: artifacts
-      # Points at MinIO via the Docker service name; downloads bypass the
-      # artifacts HTTP server entirely. The bucket has an anonymous-download
-      # policy (set by `createbucket` above).
-      ARTIFACTS_STORAGE_BASE_URL: http://minio:9000
-```
-
-Since `minio/minio` is archived upstream, swap the two MinIO services for a maintained S3-compatible server before reusing this stack. RustFS is a drop-in - it serves the S3 API on `9000` and drops the `createbucket` container entirely, because `MinioArtifactStorage::from_config` creates the bucket itself:
-
-```yaml
+# examples/artifacts-s3/docker-compose.yaml (excerpt)
 services:
   rustfs:
     image: rustfs/rustfs:1.0.4
@@ -1278,11 +1227,20 @@ services:
       RUSTFS_ADDRESS: 0.0.0.0:9000
       RUSTFS_ACCESS_KEY: rustfsadmin
       RUSTFS_SECRET_KEY: rustfsadmin
+
+  server:
+    environment:
+      ARTIFACTS_STORAGE_ENDPOINT: http://rustfs:9000
+      ARTIFACTS_STORAGE_ACCESS_KEY: rustfsadmin
+      ARTIFACTS_STORAGE_SECRET_KEY: rustfsadmin
+      ARTIFACTS_STORAGE_BUCKET_NAME: artifacts
+      # The artifacts server proxies downloads, so the bucket can stay private.
+      ARTIFACTS_STORAGE_BASE_URL: http://server:8090
 ```
 
-Then point `ARTIFACTS_STORAGE_ENDPOINT` and `ARTIFACTS_STORAGE_BASE_URL` at `http://rustfs:9000` and set the access/secret keys to match. RustFS runs as UID/GID `10001`, so a named volume mounted at `/data` has to be writable by that user. Because nothing creates an anonymous-download policy, keep `ARTIFACTS_STORAGE_BASE_URL` on the ADK's artifacts server and let it proxy reads, or attach a bucket policy yourself. See the Go ADK's [RustFS example](/adk/#s3-compatible-storage-with-rustfs) for the full stack.
+RustFS runs as UID/GID `10001`, so the named volume mounted at `/data` has to be writable by that user - the example's `volume-permission-helper` service fixes the ownership. To download straight from the bucket instead, point `ARTIFACTS_STORAGE_BASE_URL` at `http://rustfs:9000` and attach an anonymous-read policy to the bucket yourself.
 
-The object-store server's handler picks `ArtifactsStorageProvider::Minio` and runs the same `emit_file_artifact` code as the filesystem example - only the storage backend and `ARTIFACTS_STORAGE_*` env differ:
+The object-store server's handler picks `ArtifactsStorageProvider::S3` and runs the same `emit_file_artifact` code as the filesystem example - only the storage backend and `ARTIFACTS_STORAGE_*` env differ:
 
 ```rust
 use inference_gateway_adk::{ArtifactsConfig, ArtifactsStorageProvider, Config};
@@ -1290,7 +1248,7 @@ use inference_gateway_adk::{ArtifactsConfig, ArtifactsStorageProvider, Config};
 let mut artifacts_config = envy::prefixed("ARTIFACTS_")
     .from_env::<ArtifactsConfig>()?;
 artifacts_config.enable = true;
-artifacts_config.storage.provider = ArtifactsStorageProvider::Minio;
+artifacts_config.storage.provider = ArtifactsStorageProvider::S3;
 
 let config = Config { artifacts_config, ..Config::default() };
 ```
@@ -1298,26 +1256,27 @@ let config = Config { artifacts_config, ..Config::default() };
 Run it:
 
 ```bash
-cd examples/artifacts-minio
+cd examples/artifacts-s3
 docker compose up --build
 ```
 
 The object-store env vars default to a local-friendly setup:
 
-| Variable                        | Example default         | Description                                          |
-| ------------------------------- | ----------------------- | ---------------------------------------------------- |
-| `ARTIFACTS_STORAGE_ENDPOINT`    | `http://localhost:9000` | S3 endpoint URL. `https://` implies SSL.             |
-| `ARTIFACTS_STORAGE_ACCESS_KEY`  | `minioadmin`            | Static access key.                                   |
-| `ARTIFACTS_STORAGE_SECRET_KEY`  | `minioadmin`            | Static secret key.                                   |
-| `ARTIFACTS_STORAGE_BUCKET_NAME` | `artifacts`             | Target bucket. Created on startup if missing.        |
-| `ARTIFACTS_STORAGE_BASE_URL`    | `http://localhost:9000` | Public URL prefix baked into `FilePart.fileWithUri`. |
+| Variable                        | Example default         | Description                                       |
+| ------------------------------- | ----------------------- | ------------------------------------------------- |
+| `ARTIFACTS_STORAGE_ENDPOINT`    | `http://localhost:9000` | S3 endpoint URL. `https://` implies SSL.          |
+| `ARTIFACTS_STORAGE_ACCESS_KEY`  | `rustfsadmin`           | Static access key.                                |
+| `ARTIFACTS_STORAGE_SECRET_KEY`  | `rustfsadmin`           | Static secret key.                                |
+| `ARTIFACTS_STORAGE_BUCKET_NAME` | `artifacts`             | Target bucket. Created on startup if missing.     |
+| `ARTIFACTS_STORAGE_REGION`      | `us-east-1`             | S3 region.                                        |
+| `ARTIFACTS_STORAGE_BASE_URL`    | `http://localhost:8090` | Public URL prefix baked into the file part `url`. |
 
 The retention and artifacts-server bind variables from the [artifacts configuration reference](#artifacts-configuration-reference) apply here too.
 
 ### Production notes
 
 - **Anonymous-read buckets are a deployment choice, not a default.** If your bucket is private, point `ARTIFACTS_STORAGE_BASE_URL` at the ADK's artifacts HTTP server instead of the object store. The server then proxies the fetch through `ArtifactStorage::retrieve()`. The trade-off is bulk traffic flowing through your agent process rather than straight from the object store.
-- **Pre-signed URLs are not yet wired in.** A future enhancement could have `MinioArtifactStorage::url(...)` mint a time-limited pre-signed GET so a private bucket needs no proxying.
+- **Pre-signed URLs are not yet wired in.** A future enhancement could have `S3ArtifactStorage::url(...)` mint a time-limited pre-signed GET so a private bucket needs no proxying.
 - **Retention** runs `cleanup_expired` / `cleanup_oldest` over a listing of stored objects - fine for thousands of artifacts. Past that, prefer bucket lifecycle policies for the bulk of expiry.
 
 ## Telemetry
@@ -1328,7 +1287,7 @@ Enable the feature at build time:
 
 ```toml
 [dependencies]
-inference-gateway-adk = { version = "0.4", features = ["telemetry"] }
+inference-gateway-adk = { version = "0.19.1", features = ["telemetry"] }
 ```
 
 ```bash
@@ -1426,8 +1385,8 @@ The [`examples/`](https://github.com/inference-gateway/rust-adk/tree/main/exampl
 | [a2a-methods](https://github.com/inference-gateway/rust-adk/tree/main/examples/a2a-methods)                   | One client binary per JSON-RPC method in the A2A spec, sharing a single offline server.                                   |
 | [auth](https://github.com/inference-gateway/rust-adk/tree/main/examples/auth)                                 | Bearer-token auth on `POST /a2a` with public `/health` and `/.well-known/agent-card.json`. Static-token or Keycloak OIDC. |
 | [tls](https://github.com/inference-gateway/rust-adk/tree/main/examples/tls)                                   | TLS termination via `axum-server` + `rustls`, with optional mTLS exposing the client-cert subject as the principal.       |
-| [artifacts-filesystem](https://github.com/inference-gateway/rust-adk/tree/main/examples/artifacts-filesystem) | A streaming handler emits a `FilePart` served by the standalone artifacts HTTP server, backed by an on-disk store.        |
-| [artifacts-minio](https://github.com/inference-gateway/rust-adk/tree/main/examples/artifacts-minio)           | The same flow backed by an S3-compatible bucket instead of the local filesystem.                                          |
+| [artifacts-filesystem](https://github.com/inference-gateway/rust-adk/tree/main/examples/artifacts-filesystem) | A streaming handler emits a file `Part` served by the standalone artifacts HTTP server, backed by an on-disk store.       |
+| [artifacts-s3](https://github.com/inference-gateway/rust-adk/tree/main/examples/artifacts-s3)                 | The same flow backed by an S3-compatible bucket (RustFS) instead of the local filesystem.                                 |
 
 ## Environment variable reference
 
