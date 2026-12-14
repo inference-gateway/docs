@@ -405,7 +405,7 @@ A client that does not want to wait sets `configuration.returnImmediately: true`
 returnImmediately := true
 historyLength := 5
 
-resp, err := a2a.SendTask(ctx, types.MessageSendParams{
+resp, err := a2a.SendTask(ctx, types.SendMessageRequest{
 	Message: types.Message{
 		MessageID: uuid.New().String(),
 		Role:      types.RoleUser,
@@ -590,7 +590,7 @@ import "github.com/inference-gateway/adk/client"
 
 a2a := client.NewClient("http://localhost:8080")
 
-resp, err := a2a.SendTask(ctx, types.MessageSendParams{
+resp, err := a2a.SendTask(ctx, types.SendMessageRequest{
 	Message: types.Message{
 		MessageID: uuid.New().String(),
 		Role:      types.RoleUser,
@@ -695,7 +695,7 @@ if err != nil {
 }
 encoded := base64.StdEncoding.EncodeToString(image)
 
-resp, err := a2a.SendTask(ctx, types.MessageSendParams{
+resp, err := a2a.SendTask(ctx, types.SendMessageRequest{
 	Message: types.Message{
 		MessageID: uuid.New().String(),
 		Role:      types.RoleUser,
@@ -707,9 +707,9 @@ resp, err := a2a.SendTask(ctx, types.MessageSendParams{
 })
 ```
 
-- **Helper vs. literal.** `types.CreateFilePart` takes plain `string` name and media type, but the generated `types.FilePart` it builds has optional `Name` and `MediaType` (`*string`). Reading a part back means dereferencing them. Building a literal means taking addresses. `types.MessageSendParams.Message` is a required value-typed `types.Message`, as above.
+- **Helper vs. literal.** `types.CreateFilePart` takes plain `string` filename and media type, but the flat `types.Part` it builds has optional `Filename`, `MediaType`, `Raw` and `URL` fields (all `*string`). Reading a part back means dereferencing them. Building a literal means taking addresses. `types.SendMessageRequest.Message` is a required value-typed `types.Message`, as above.
 - **Deprecated aliases.** `types.NewTextPart` and `types.NewDataPart` are deprecated aliases of `types.CreateTextPart` and `types.CreateDataPart`. They still work, so existing code keeps compiling. Prefer the `Create*Part` constructors - they accept an optional trailing `metadata` argument, e.g. `types.CreateTextPart("hi", map[string]any{"source": "cli"})`.
-- **Bytes vs URI.** `fileWithBytes` (the `&encoded` argument above) is inlined as a `data:<mediaType>;base64,<bytes>` URL. `fileWithUri` - the fourth argument - is passed through unchanged, so the **provider** has to fetch it. Artifact-server URLs that only resolve inside your cluster are typically unreachable from a hosted provider. Send bytes in that case.
+- **Bytes vs URL.** `raw` (the `&encoded` argument above) is inlined as a `data:<mediaType>;base64,<bytes>` URL. `url` - the fourth argument - is passed through unchanged, so the **provider** has to fetch it. Artifact-server URLs that only resolve inside your cluster are typically unreachable from a hosted provider. Send bytes in that case.
 - **Ordering.** Text and image parts reach the model in the order they appear in the A2A message.
 - **What is forwarded.** Only `image/*` parts on **user**-role messages. Other media types (PDF, audio) are skipped, and file parts on agent-role messages are never sent, because OpenAI-compatible assistant messages cannot carry images.
 - **Model.** The operator picks the model with `AGENT_CLIENT_MODEL`. A model without vision support rejects the request, and the task ends as `failed` carrying the provider error.
@@ -736,14 +736,15 @@ for evt := range events {
 
 ```go
 // CancelTask - works for any non-terminal task.
-_, _ = a2a.CancelTask(ctx, types.TaskIdParams{ID: taskID})
+_, _ = a2a.CancelTask(ctx, types.CancelTaskRequest{ID: taskID})
 
-// ListTasks - Limit (server caps at 100, default 50) + Offset paginate; filter by ContextID or State.
-resp, _ := a2a.ListTasks(ctx, types.TaskListParams{Limit: 20, Offset: 0})
+// ListTasks - PageSize (server caps at 100, default 50) + PageToken paginate by keyset.
+// Filter by ContextID or Status.
+pageSize := 20
+resp, _ := a2a.ListTasks(ctx, types.ListTasksRequest{PageSize: &pageSize})
 
 // SubscribeToTask - re-attach to a streaming task after the SSE connection dropped.
-// Name is a *string on the generated request types.
-events, _ := a2a.ResubscribeTask(ctx, types.TaskResubscriptionParams{Name: &taskID})
+events, _ := a2a.ResubscribeTask(ctx, types.SubscribeToTaskRequest{ID: taskID})
 for evt := range events {
 	// server re-emits current state, then forwards further events
 }
@@ -762,16 +763,14 @@ configID := uuid.New().String()
 token := "shared-secret"
 
 _, _ = a2a.SetTaskPushNotificationConfig(ctx, types.TaskPushNotificationConfig{
-	Name: taskID,
-	PushNotificationConfig: types.PushNotificationConfig{
-		ID:    &configID,
-		URL:   "https://example.com/webhook",
-		Token: &token,
-	},
+	TaskID: &taskID,
+	ID:     &configID,
+	URL:    "https://example.com/webhook",
+	Token:  &token,
 })
-_, _ = a2a.GetTaskPushNotificationConfig(ctx, types.GetTaskPushNotificationConfigParams{Name: &taskID})
-_, _ = a2a.ListTaskPushNotificationConfig(ctx, types.ListTaskPushNotificationConfigParams{Parent: &taskID})
-_, _ = a2a.DeleteTaskPushNotificationConfig(ctx, types.DeleteTaskPushNotificationConfigParams{Name: &taskID})
+_, _ = a2a.GetTaskPushNotificationConfig(ctx, types.GetTaskPushNotificationConfigRequest{TaskID: taskID, ID: configID})
+_, _ = a2a.ListTaskPushNotificationConfig(ctx, types.ListTaskPushNotificationConfigsRequest{TaskID: taskID})
+_, _ = a2a.DeleteTaskPushNotificationConfig(ctx, types.DeleteTaskPushNotificationConfigRequest{TaskID: taskID, ID: configID})
 ```
 
 A config can also be registered inline with the first message: a `taskPushNotificationConfig` on `SendMessage` params is stored just as `CreateTaskPushNotificationConfig` would, saving a round trip. Deletion is idempotent - deleting a config that is already gone succeeds instead of erroring.
@@ -800,7 +799,7 @@ A card whose `capabilities.pushNotifications` is `false` or absent is unsupporte
 
 > **Behavior change.** Earlier versions stored and returned push-notification configs even with the capability disabled - only the outbound sender was gated. Agents that relied on that must now advertise the capability (`CAPABILITIES_PUSH_NOTIFICATIONS=true`, or `PushNotifications: &[]bool{true}[0]` on a hand-built card).
 
-`TaskPushNotificationConfig.Name` (the `set` payload) is a plain `string`, but the `get` / `list` / `delete` params are aliases for the generated request types, where `Name` and `Parent` are `*string` - pass an address, as above. The same holds for `TaskResubscriptionParams.Name` and `CancelTaskRequest.Name`. `types.TaskIdParams.ID`, used by `CancelTask`, stays a `string`.
+`types.TaskPushNotificationConfig` (the `set` payload) is flat: `TaskID` and `ID` are `*string` - pass an address, as above - next to `URL`, `Token` and `Authentication`. The `get` / `list` / `delete` request types take plain `string` `TaskID` and `ID` fields, as do `CancelTaskRequest.ID` and `SubscribeToTaskRequest.ID`.
 
 ### Authenticated extended card
 
@@ -965,7 +964,7 @@ authed := client.NewClientWithConfig(&client.Config{
 })
 
 // 3. Fetch the richer authenticated card.
-resp, _ := authed.GetAuthenticatedExtendedCard(ctx, types.GetAuthenticatedExtendedCardParams{})
+resp, _ := authed.GetAuthenticatedExtendedCard(ctx, types.GetExtendedAgentCardRequest{})
 ```
 
 #### Authorization via callbacks
@@ -1073,7 +1072,7 @@ Stored artifacts are grouped by the A2A context (session) id. Both backends use 
 
 Download URLs mirror the storage layout. When proxied through the artifacts HTTP server, the URL is `/artifacts/{contextId}/{artifactId}/{filename}`. When using direct URLs (`ARTIFACTS_STORAGE_BASE_URL`), the path follows the same shape.
 
-Clients are unaffected - they always fetch the opaque `uri` returned on the file part.
+Clients are unaffected - they always fetch the opaque `url` returned on the file part.
 
 By default downloads are **proxied** through the artifacts HTTP server (`ARTIFACTS_SERVER_PORT`, default `8081`) for auth and logging. Set `ARTIFACTS_STORAGE_BASE_URL` to serve **direct** download URLs from the storage backend instead.
 
@@ -1091,15 +1090,18 @@ Durations are Go durations: `d` is not a valid unit, so write `168h`, not `7d`.
 
 There are two ways to produce artifacts:
 
-1. **Programmatically**, from a custom handler, with the artifact helper:
+1. **Programmatically**, from a custom handler, with the artifact service:
 
    ```go
-   helper := server.NewArtifactHelper()
-   art := helper.CreateTextArtifact("Report", "Analysis output", "...content...")
-   helper.AddArtifactToTask(task, art)
+   artifacts, err := server.NewArtifactService(&cfg.A2A.ArtifactsConfig, logger)
+   if err != nil {
+   	logger.Fatal("failed to create artifact service", zap.Error(err))
+   }
+   art := artifacts.CreateTextArtifact("Report", "Analysis output", "...content...")
+   artifacts.AddArtifactToTask(task, art)
    ```
 
-   The helper also creates file artifacts (`CreateFileArtifactFromBytes(ctx, contextID, ...)`, `CreateFileArtifactFromURI(ctx, contextID, ...)` - these now take `contextID` as their first argument), structured-data artifacts (`CreateDataArtifact`), and multi-part artifacts (`CreateMultiPartArtifact`).
+   The service also creates file artifacts - `CreateFileArtifact(contextID, name, description, filename, data, mimeType)` stores the bytes and returns `(types.Artifact, error)`, while `CreateFileArtifactFromURI(name, description, filename, uri, mimeType)` references an existing URI - structured-data artifacts (`CreateDataArtifact`), and multi-part artifacts (`CreateMultiPartArtifact`). The [`artifacts-filesystem`](https://github.com/inference-gateway/adk/tree/main/examples/artifacts-filesystem) example wires it into a custom handler.
 
 2. **Autonomously**, by enabling the built-in `create_artifact` tool (`AGENT_CLIENT_TOOLS_CREATE_ARTIFACT=true` plus `WithDefaultToolBox()`), letting the model save content and return a download URL on its own. The default handlers automatically pass `task.ContextID`.
 
