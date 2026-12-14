@@ -147,7 +147,7 @@ When `AUTH_ENABLED` is truthy and any of the other three is empty, the authentic
 
 `SendMessage` is the blocking entrypoint a client uses to submit a new conversation turn to the agent. The handler is `async` and:
 
-1. Validates the JSON-RPC `params` payload against `MessageSendParams`.
+1. Validates the JSON-RPC `params` payload against the A2A v1.0.1 `SendMessageRequest`.
 2. Offers the message to [`respondToMessage`](#direct-replies-respondtomessage), if one is configured. A returned `Message` is the response and no task is created.
 3. Resumes the paused task the message continues (by `taskId`, else the most recently updated `INPUT_REQUIRED` task on the `contextId`), or mints a fresh task `id` plus, when the inbound message omits them, a fresh `contextId` and `messageId`.
 4. Registers `configuration.taskPushNotificationConfig` against the task when one is sent inline, persists the task, and enqueues it on the configured `TaskStorage`.
@@ -265,12 +265,12 @@ A message carrying `taskId` continues an existing task:
 - The task is unknown: `-32001 TaskNotFound`.
 - The message carries a `contextId` that is not the task's: `-32602 Invalid Params`.
 
-### Request shape (`MessageSendParams`)
+### Request shape (`SendMessageRequest`)
 
 The JSON-RPC `params` object for `SendMessage` is:
 
 ```ts
-interface MessageSendParams {
+interface SendMessageRequest {
   readonly message: Message; // required
   readonly configuration?: SendMessageConfiguration;
   readonly metadata?: Struct; // free-form per-call metadata
@@ -285,8 +285,6 @@ interface MessageSendParams {
 | `parts`     | Yes (non-empty) | Array of `Part` objects (text, file, data). At least one element.                                     |
 | `messageId` | No              | If omitted or empty, the handler mints a UUID.                                                        |
 | `contextId` | No              | If omitted or empty, the handler mints a UUID. When present, it is reused so multi-turn state aligns. |
-
-> The shape of `MessageSendParams` deliberately mirrors `types.MessageSendParams` from the Go ADK. The generated A2A schema models the HTTP-level `SendMessageRequest` envelope, which is a different shape from the JSON-RPC `params` payload - the ADK exposes the JSON-RPC form so registrations stay aligned with the dispatcher.
 
 ### Response shape
 
@@ -335,7 +333,7 @@ Most validation failures surface as JSON-RPC error code `-32602 Invalid Params` 
 
 | Failure                                                | Code     | Error message contains                                   |
 | ------------------------------------------------------ | -------- | -------------------------------------------------------- |
-| `params` is `null`, an array, or not an object         | `-32602` | `expected MessageSendParams object`                      |
+| `params` is `null`, an array, or not an object         | `-32602` | `expected SendMessageRequest object`                     |
 | `params.message` is missing, `null`, or not an object  | `-32602` | `message is required and must be an object`              |
 | `params.message.parts` is missing or not an array      | `-32602` | `message.parts must be a non-empty array`                |
 | `params.message.parts` is an empty array               | `-32602` | `message.parts must be a non-empty array`                |
@@ -424,11 +422,11 @@ The integration fixtures backing every example on this page live at [`tests/serv
 
 `GetTask` is the synchronous lookup method a client uses to fetch a single task by id. The handler:
 
-1. Validates the JSON-RPC `params` payload against `TaskGetParams`.
-2. Calls `TaskStorage.getTask(taskId)`, which searches the active map first and then the dead-letter store.
+1. Validates the JSON-RPC `params` payload against the A2A v1.0.1 `GetTaskRequest`.
+2. Calls `TaskStorage.getTask(id)`, which searches the active map first and then the dead-letter store.
 3. Returns the wire-format `Task` - optionally truncating `history` to the most recent `historyLength` messages.
 
-This mirrors the Go ADK's [`HandleTaskGet`](https://github.com/inference-gateway/adk/blob/main/server/task_handler.go) semantics, including the choice to surface a missing task as JSON-RPC `-32602` rather than a custom error code. To enumerate tasks rather than fetch one by id, use [`ListTasks`](#the-listtasks-json-rpc-method) instead.
+A missing task answers JSON-RPC `-32001` (`TASK_NOT_FOUND_ERROR`). To enumerate tasks rather than fetch one by id, use [`ListTasks`](#the-listtasks-json-rpc-method) instead.
 
 ### Registering the handler
 
@@ -443,10 +441,9 @@ server.registerMethod(TASK_GET_METHOD, createTaskGetHandler({ storage }));
 ### Request and response shape
 
 ```ts
-interface TaskGetParams {
-  readonly taskId: string; // required, non-empty
+interface GetTaskRequest {
+  readonly id: string; // required, non-empty
   readonly historyLength?: number; // non-negative integer; omit for full history
-  readonly metadata?: Struct;
 }
 ```
 
@@ -454,16 +451,12 @@ On success the handler returns the wire-format `Task` - the same shape `SendMess
 
 ### Validation contract
 
-All failures surface as JSON-RPC error code `-32602 Invalid Params`:
-
-| Failure                                                | Error message contains                              |
-| ------------------------------------------------------ | --------------------------------------------------- |
-| `params` is `null`, an array, or not an object         | `expected TaskGetParams object`                     |
-| `taskId` missing, empty, or not a string               | `taskId is required and must be a non-empty string` |
-| `historyLength` present but not a non-negative integer | `historyLength must be a non-negative integer`      |
-| No task exists with the supplied `taskId`              | `task not found`                                    |
-
-The "not found" case is intentionally surfaced as `-32602` (not a custom code) to mirror the Go ADK. Both ADKs return the same JSON-RPC envelope for a missing task.
+| Failure                                                | Code     | Error message contains                          |
+| ------------------------------------------------------ | -------- | ----------------------------------------------- |
+| `params` is `null`, an array, or not an object         | `-32602` | `expected GetTaskRequest object`                |
+| `id` missing, empty, or not a string                   | `-32602` | `id is required and must be a non-empty string` |
+| `historyLength` present but not a non-negative integer | `-32602` | `historyLength must be a non-negative integer`  |
+| No task exists with the supplied `id`                  | `-32001` | `task not found`                                |
 
 ## The `ListTasks` JSON-RPC method
 
@@ -646,16 +639,16 @@ The integration fixtures for this handler live at [`tests/server/task-list.test.
 
 `CancelTask` is the synchronous cancellation method a client uses to stop a queued or in-flight task. The handler:
 
-1. Validates the JSON-RPC `params` payload against `TaskCancelParams`.
-2. Looks the task up via `TaskStorage.getTask(taskId)`.
+1. Validates the JSON-RPC `params` payload against the A2A v1.0.1 `CancelTaskRequest`.
+2. Looks the task up via `TaskStorage.getTask(id)`.
 3. Routes by current state:
    - `PENDING` -> drops the task from the FIFO queue so no worker dequeues it, transitions the stored task to `CANCELLED`, writes it to the dead-letter store.
    - `IN_PROGRESS` / `INPUT_REQUIRED` -> calls `registry.cancel(taskId, reason)` on the shared [`TaskCancellationRegistry`](#taskcancellationregistry), which aborts the `AbortController` the running handler registered, then transitions and dead-letters the task.
-   - terminal (`COMPLETED` / `FAILED` / `CANCELLED`) -> rejects the call with a JSON-RPC `-32602` error.
-   - unknown `taskId` -> rejects the call with a JSON-RPC `-32602` "task not found" error.
+   - terminal (`COMPLETED` / `FAILED` / `CANCELLED`) -> rejects the call with JSON-RPC `-32002` (`TASK_NOT_CANCELABLE_ERROR`).
+   - unknown `id` -> rejects the call with JSON-RPC `-32001` (`TASK_NOT_FOUND_ERROR`).
 4. Returns the wire-format `Task` reflecting the post-cancellation state.
 
-This mirrors the Go ADK's `CancelTask` in [`adk/server/task_manager.go`](https://github.com/inference-gateway/adk/blob/main/server/task_manager.go), including the choice to surface "cannot cancel" cases as `-32602` (same envelope as `GetTask` and `ListTasks`) rather than a custom error code.
+This mirrors the Go ADK's `CancelTask` in [`adk/server/task_manager.go`](https://github.com/inference-gateway/adk/blob/main/server/task_manager.go).
 
 > **Signal, don't wait.** The state transition and dead-letter write are synchronous, but the call does **not** wait for the aborted handler to fully unwind. The handler observes `signal.aborted`, finishes any cleanup it wants, and returns at its own pace. Clients that need to confirm the handler has finished should poll [`GetTask`](#the-gettask-json-rpc-method) for a task whose stored state has settled.
 
@@ -691,34 +684,34 @@ When the server is constructed via [`A2AServerBuilder`](#wiring-into-a2aserverbu
 
 Omitting `registry` is supported because `PENDING` tasks can still be cancelled without it (they are dropped directly from the FIFO queue). For `IN_PROGRESS` / `INPUT_REQUIRED` tasks the handler still flips the stored state and dead-letters the task, but no `AbortController` is signalled, so the running handler will keep running until it finishes naturally. In a production server you almost always want to pass the registry.
 
-### Request shape (`TaskCancelParams`)
+### Request shape (`CancelTaskRequest`)
 
 ```ts
-interface TaskCancelParams {
-  readonly taskId: string; // required, non-empty
+interface CancelTaskRequest {
+  readonly id: string; // required, non-empty
   readonly metadata?: Struct; // free-form per-call metadata
 }
 ```
 
-`taskId` mirrors the [`GetTask`](#the-gettask-json-rpc-method) field name (the Go ADK's `types.TaskIdParams` uses `id`, but the TypeScript ADK uses `taskId` across the entire task-method family for consistency).
+`id` is the same field [`GetTask`](#the-gettask-json-rpc-method) reads.
 
 ### Response shape
 
-On success the handler returns the wire-format `Task` whose `status.state` is `TASK_STATE_CANCELLED`:
+On success the handler returns the wire-format `Task` whose `status.state` is `TASK_STATE_CANCELED`:
 
 ```jsonc
 {
   "id": "9c8b8b7e-...",
   "contextId": "ctx-1",
   "status": {
-    "state": "TASK_STATE_CANCELLED",
+    "state": "TASK_STATE_CANCELED",
     "timestamp": "2026-05-26T12:00:01.500Z",
   },
   "history": [/* ... whatever messages had been recorded so far */],
 }
 ```
 
-The cancelled task is moved into the dead-letter store, so a subsequent [`GetTask`](#the-gettask-json-rpc-method) call returns the same record (with `status.state = 'TASK_STATE_CANCELLED'`).
+The cancelled task is moved into the dead-letter store, so a subsequent [`GetTask`](#the-gettask-json-rpc-method) call returns the same record (with `status.state = 'TASK_STATE_CANCELED'`).
 
 ### State-machine behaviour
 
@@ -726,27 +719,25 @@ The handler's branch table - the canonical reference for what `CancelTask` does 
 
 | Current task state                             | Queue effect                 | Registry effect                            | Stored state after | Dead-letter | Response                                                      |
 | ---------------------------------------------- | ---------------------------- | ------------------------------------------ | ------------------ | ----------- | ------------------------------------------------------------- |
-| `PENDING` (`TASK_STATE_SUBMITTED`)             | Removed from FIFO queue      | `cancel()` is still called (no-op if none) | `CANCELLED`        | Written     | `Task` wire form with `status.state = 'TASK_STATE_CANCELLED'` |
-| `IN_PROGRESS` (`TASK_STATE_WORKING`)           | No change (was never queued) | `AbortController.abort(reason)` invoked    | `CANCELLED`        | Written     | `Task` wire form with `status.state = 'TASK_STATE_CANCELLED'` |
-| `INPUT_REQUIRED` (`TASK_STATE_INPUT_REQUIRED`) | No change                    | `AbortController.abort(reason)` invoked    | `CANCELLED`        | Written     | `Task` wire form with `status.state = 'TASK_STATE_CANCELLED'` |
-| `COMPLETED` / `FAILED` / `CANCELLED`           | No change                    | Not invoked                                | Unchanged          | Unchanged   | JSON-RPC `-32602` `task cannot be cancelled in state <state>` |
-| Unknown `taskId`                               | No change                    | Not invoked                                | -                  | -           | JSON-RPC `-32602` `task not found`                            |
+| `PENDING` (`TASK_STATE_SUBMITTED`)             | Removed from FIFO queue      | `cancel()` is still called (no-op if none) | `CANCELLED`        | Written     | `Task` wire form with `status.state = 'TASK_STATE_CANCELED'`  |
+| `IN_PROGRESS` (`TASK_STATE_WORKING`)           | No change (was never queued) | `AbortController.abort(reason)` invoked    | `CANCELLED`        | Written     | `Task` wire form with `status.state = 'TASK_STATE_CANCELED'`  |
+| `INPUT_REQUIRED` (`TASK_STATE_INPUT_REQUIRED`) | No change                    | `AbortController.abort(reason)` invoked    | `CANCELLED`        | Written     | `Task` wire form with `status.state = 'TASK_STATE_CANCELED'`  |
+| `COMPLETED` / `FAILED` / `CANCELLED`           | No change                    | Not invoked                                | Unchanged          | Unchanged   | JSON-RPC `-32002` `task cannot be cancelled in state <state>` |
+| Unknown `id`                                   | No change                    | Not invoked                                | -                  | -           | JSON-RPC `-32001` `task not found`                            |
 
 The abort reason supplied by the handler is a `DOMException('Task cancelled via CancelTask', 'AbortError')`. Downstream executors that read `signal.reason` after the abort see this exact instance, so log lines and surfaced errors can distinguish "client disconnected" (the streaming handler's own abort path) from "cancelled via `CancelTask`" (this handler's abort path).
 
 ### Validation contract
 
-All failures surface as JSON-RPC error code `-32602 Invalid Params` - the same envelope every other task method uses:
+| Failure                                        | Code     | Error message contains                          |
+| ---------------------------------------------- | -------- | ----------------------------------------------- |
+| `params` is `null`, an array, or not an object | `-32602` | `expected CancelTaskRequest object`             |
+| `id` missing, empty, or not a string           | `-32602` | `id is required and must be a non-empty string` |
+| `metadata` present but not an object           | `-32602` | `metadata must be an object`                    |
+| No task exists with the supplied `id`          | `-32001` | `task not found`                                |
+| Task is already in a terminal state            | `-32002` | `task cannot be cancelled in state <state>`     |
 
-| Failure                                        | Error message contains                              |
-| ---------------------------------------------- | --------------------------------------------------- |
-| `params` is `null`, an array, or not an object | `expected TaskCancelParams object`                  |
-| `taskId` missing, empty, or not a string       | `taskId is required and must be a non-empty string` |
-| `metadata` present but not an object           | `metadata must be an object`                        |
-| No task exists with the supplied `taskId`      | `task not found`                                    |
-| Task is already in a terminal state            | `task cannot be cancelled in state <state>`         |
-
-`<state>` is rendered as the internal `ManagedTask` state (`COMPLETED` / `FAILED` / `CANCELLED`), not the wire form, so logs grep against the same identifiers the storage layer uses.
+`<state>` is the wire state value, for example `TASK_STATE_COMPLETED`. The `-32001` and `-32002` envelopes also carry a `google.rpc.ErrorInfo` entry in `error.data` with reason `TASK_NOT_FOUND` or `TASK_NOT_CANCELABLE`.
 
 ### `TaskCancellationRegistry`
 
@@ -821,7 +812,7 @@ curl -sS -X POST http://localhost:8080/ \
     "id": 1,
     "method": "CancelTask",
     "params": {
-      "taskId": "9c8b8b7e-3f4a-4b6e-9a1d-1b2c3d4e5f60"
+      "id": "9c8b8b7e-3f4a-4b6e-9a1d-1b2c3d4e5f60"
     }
   }'
 ```
@@ -836,7 +827,7 @@ Response on a successful cancellation:
     "id": "9c8b8b7e-3f4a-4b6e-9a1d-1b2c3d4e5f60",
     "contextId": "ctx-1",
     "status": {
-      "state": "TASK_STATE_CANCELLED",
+      "state": "TASK_STATE_CANCELED",
       "timestamp": "2026-05-26T12:00:01.500Z"
     },
     "history": [
@@ -860,7 +851,7 @@ curl -sS -X POST http://localhost:8080/ \
     "jsonrpc": "2.0",
     "id": 2,
     "method": "CancelTask",
-    "params": { "taskId": "9c8b8b7e-3f4a-4b6e-9a1d-1b2c3d4e5f60" }
+    "params": { "id": "9c8b8b7e-3f4a-4b6e-9a1d-1b2c3d4e5f60" }
   }'
 ```
 
@@ -869,8 +860,15 @@ curl -sS -X POST http://localhost:8080/ \
   "jsonrpc": "2.0",
   "id": 2,
   "error": {
-    "code": -32602,
-    "message": "invalid params: task cannot be cancelled in state COMPLETED"
+    "code": -32002,
+    "message": "task cannot be cancelled in state TASK_STATE_COMPLETED",
+    "data": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "TASK_NOT_CANCELABLE",
+        "domain": "a2a-protocol.org"
+      }
+    ]
   }
 }
 ```
@@ -882,8 +880,15 @@ And against an unknown id:
   "jsonrpc": "2.0",
   "id": 3,
   "error": {
-    "code": -32602,
-    "message": "invalid params: task not found"
+    "code": -32001,
+    "message": "task not found",
+    "data": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "TASK_NOT_FOUND",
+        "domain": "a2a-protocol.org"
+      }
+    ]
   }
 }
 ```
@@ -892,7 +897,7 @@ The integration fixtures backing every assertion above (per-state branch coverag
 
 ## The `SendStreamingMessage` JSON-RPC method
 
-`SendStreamingMessage` is the streaming counterpart to `SendMessage`. The JSON-RPC `params` are structurally identical to `MessageSendParams` - the difference is the response: instead of a single JSON-RPC envelope, the server holds the HTTP connection open and emits an `text/event-stream` response carrying [CloudEvents v1.0](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md) envelopes that narrate the task's lifecycle from `WORKING` through to a terminal state.
+`SendStreamingMessage` is the streaming counterpart to `SendMessage`. The JSON-RPC `params` are the same `SendMessageRequest` - the difference is the response: instead of a single JSON-RPC envelope, the server holds the HTTP connection open and emits an `text/event-stream` response carrying [CloudEvents v1.0](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md) envelopes that narrate the task's lifecycle from `WORKING` through to a terminal state.
 
 The wire format is **byte-identical to the Go ADK's emitter** in `server/agent_streamable.go`. Both ADKs default to `source = 'adk/agent'` for every CloudEvents envelope so cross-language consumers can dedupe / route on a single value. A client that streams correctly against one ADK streams correctly against the other.
 
@@ -1000,7 +1005,7 @@ Every successful `SendStreamingMessage` invocation emits frames in this order:
 2. **Zero or more `adk.agent.delta`** frames - partial assistant messages, in the order the executor yields them. Each frame carries a `Message` whose `role` is typically `ROLE_AGENT`.
 3. **Optional periodic `adk.agent.task.status.changed`** frames with `status.state = 'TASK_STATE_WORKING'`, `final: false` - re-emitted every `statusUpdateIntervalMs` while the task is `IN_PROGRESS`. Acts as an application-level heartbeat distinct from the transport-level SSE comment heartbeat.
 4. **Stream-ending `adk.agent.task.status.changed`** - exactly one of:
-   - **Terminal**: `status.state in {'TASK_STATE_COMPLETED', 'TASK_STATE_FAILED', 'TASK_STATE_CANCELLED'}`, `final: true`. The stream then closes.
+   - **Terminal**: `status.state in {'TASK_STATE_COMPLETED', 'TASK_STATE_FAILED', 'TASK_STATE_CANCELED'}`, `final: true`. The stream then closes.
    - **Input required**: `status.state = 'TASK_STATE_INPUT_REQUIRED'`, `final: false`. The task is paused (not done). The stream still closes so the client can submit a follow-up `SendMessage` against the same `contextId`.
 
 Clients should treat any `task.status.changed` frame as the stream's final application-level frame and stop reading once they have seen it. After the final frame the server closes the underlying TCP connection.
@@ -1100,8 +1105,8 @@ Invalid values (negative numbers, unrecognised units, non-integer millisecond re
 When the originating HTTP request is cancelled (browser navigates away, `fetch` is aborted, intermediate proxy drops the connection, server shuts down), the handler:
 
 1. Aborts the `AbortSignal` it passed to the executor via `StreamingExecutorContext.signal`. Executors that propagate the signal to downstream calls (LLM provider, tool invocation, database query) unwind promptly.
-2. Transitions the task to `TASK_STATE_CANCELLED` and persists the transition through `TaskStorage`.
-3. Emits a final `adk.agent.task.status.changed` frame with `status.state = 'TASK_STATE_CANCELLED'` and `final: true` (best-effort - if the underlying socket is already gone, the frame is dropped silently).
+2. Transitions the task to `TASK_STATE_CANCELED` and persists the transition through `TaskStorage`.
+3. Emits a final `adk.agent.task.status.changed` frame with `status.state = 'TASK_STATE_CANCELED'` and `final: true` (best-effort - if the underlying socket is already gone, the frame is dropped silently).
 4. Closes the SSE stream and moves the task into the dead-letter map for later inspection via `GetTask`.
 
 The executor is expected to observe the abort cooperatively. The handler does not forcibly terminate generator iteration. Long-running executor work that ignores the signal will keep running until it naturally yields or returns.
@@ -1113,10 +1118,10 @@ The executor is expected to observe the abort cooperatively. The handler does no
 The end-to-end sequence when an external `CancelTask` arrives mid-stream:
 
 1. The cancel handler calls `registry.cancel(taskId, reason)`, aborting the streaming handler's controller (the `reason` is a `DOMException('Task cancelled via CancelTask', 'AbortError')`).
-2. The streaming handler observes the abort on `StreamingExecutorContext.signal`, lets the executor unwind, and emits the final `adk.agent.task.status.changed` frame with `status.state = 'TASK_STATE_CANCELLED'` and `final: true`.
+2. The streaming handler observes the abort on `StreamingExecutorContext.signal`, lets the executor unwind, and emits the final `adk.agent.task.status.changed` frame with `status.state = 'TASK_STATE_CANCELED'` and `final: true`.
 3. The cancel handler also writes the task to the dead-letter store synchronously, before the streaming handler's own cleanup runs. The streaming handler's cleanup respects an existing dead-letter entry rather than overwriting it, so the timestamp on the stored task reflects when `CancelTask` was received, not when the executor finished unwinding.
 
-The result is byte-identical to a client-side abort from the streaming consumer's perspective - the same `TASK_STATE_CANCELLED` SSE frame, the same dead-letter record - so clients do not need a separate code path for "I aborted my own stream" vs. "someone else cancelled my task."
+The result is byte-identical to a client-side abort from the streaming consumer's perspective - the same `TASK_STATE_CANCELED` SSE frame, the same dead-letter record - so clients do not need a separate code path for "I aborted my own stream" vs. "someone else cancelled my task."
 
 ### Validation and JSON-RPC error mapping
 
@@ -1124,7 +1129,7 @@ Validation runs **synchronously, before any SSE response is opened.** Failures s
 
 | Failure                                               | JSON-RPC `error.code`     | `error.message` contains                    |
 | ----------------------------------------------------- | ------------------------- | ------------------------------------------- |
-| `params` is `null`, an array, or not an object        | `-32602` (Invalid Params) | `expected MessageStreamParams object`       |
+| `params` is `null`, an array, or not an object        | `-32602` (Invalid Params) | `expected SendMessageRequest object`        |
 | `params.message` is missing, `null`, or not an object | `-32602`                  | `message is required and must be an object` |
 | `params.message.parts` is missing or not an array     | `-32602`                  | `message.parts must be a non-empty array`   |
 | `params.message.parts` is an empty array              | `-32602`                  | `message.parts must be a non-empty array`   |
@@ -1265,7 +1270,7 @@ For a single user prompt that triggers one tool call before the final answer, th
 Other terminal states are possible:
 
 - `state=TASK_STATE_INPUT_REQUIRED` if the LLM invokes the reserved [`input_required`](#reserved-input_required-tool) tool. An `adk.agent.input.required` frame carrying the prompt precedes the terminal status frame. The task stays in storage so a subsequent `SendStreamingMessage` or `SendMessage` against the same `contextId` resumes it.
-- `state=TASK_STATE_CANCELLED` if the client disconnects, the server shuts down, or [`CancelTask`](#the-canceltask-json-rpc-method) fires during the run.
+- `state=TASK_STATE_CANCELED` if the client disconnects, the server shuts down, or [`CancelTask`](#the-canceltask-json-rpc-method) fires during the run.
 - `state=TASK_STATE_FAILED` if the iteration cap is hit or the executor throws. The terminal frame embeds the error text in `status.message`.
 
 The full event-type matrix exposed on `AGENT_EVENT_TYPE` is documented in [CloudEvents v1.0 envelope shape](#cloudevents-v10-envelope-shape).
@@ -2698,15 +2703,15 @@ Construction throws `TypeError` when no `fetch` implementation can be resolved (
 
 ### `sendTaskUpdate(config, task, options?)` - one-shot delivery
 
-Use this when you already know which webhook a single notification should be sent to (e.g., the per-task config from `MessageSendConfiguration.pushNotificationConfig`).
+Use this when you already know which webhook a single notification should be sent to (e.g., the per-task config from `SendMessageConfiguration.taskPushNotificationConfig`).
 
 ```ts
-import type { PushNotificationConfig, Task } from '@inference-gateway/adk';
+import type { TaskPushNotificationConfig, Task } from '@inference-gateway/adk';
 
 declare const sender: HTTPPushNotificationSender;
 declare const task: Task;
 
-const config: PushNotificationConfig = {
+const config: TaskPushNotificationConfig = {
   url: 'https://example.com/webhooks/a2a',
   token: 'wh-secret-token', // -> sent as "Authorization: Bearer wh-secret-token"
 };
@@ -2726,11 +2731,11 @@ Resolves on any 2xx response (after any retries) and rejects with [`PushNotifica
 Use this from the state-transition listener that fires for every task transition - it is the contract `HTTPPushNotificationSender` is designed around.
 
 ```ts
-import type { DeliveryResult, PushNotificationConfig, Task } from '@inference-gateway/adk';
+import type { DeliveryResult, TaskPushNotificationConfig, Task } from '@inference-gateway/adk';
 
 declare const sender: HTTPPushNotificationSender;
 declare const task: Task;
-declare const configs: readonly PushNotificationConfig[];
+declare const configs: readonly TaskPushNotificationConfig[];
 
 const results: DeliveryResult[] = await sender.deliverTaskUpdate(configs, task, {
   concurrency: 16, // overrides DEFAULT_PUSH_NOTIFICATION_CONCURRENCY (8)
@@ -2758,7 +2763,7 @@ Contract:
 type DeliveryResult =
   | {
       readonly ok: true;
-      readonly configId: string | undefined; // PushNotificationConfig.id
+      readonly configId: string | undefined; // TaskPushNotificationConfig.id
       readonly url: string;
     }
   | {
@@ -2769,7 +2774,7 @@ type DeliveryResult =
     };
 ```
 
-`configId` is the optional `PushNotificationConfig.id` (typically a UUID assigned by the client when the config was registered). `url` is always populated so the caller has a stable identifier for the destination even when no `id` was supplied.
+`configId` is the optional `TaskPushNotificationConfig.id` (typically a UUID assigned by the client when the config was registered). `url` is always populated so the caller has a stable identifier for the destination even when no `id` was supplied.
 
 ### Retry policy
 
@@ -2813,16 +2818,16 @@ The per-attempt backoff sleep is itself abort-aware: aborting `options.signal` b
 
 ### Auth header resolution
 
-The `Authorization` header is derived from the `PushNotificationConfig` the client supplied. Resolution order (the first source that produces a value wins, but a later source **overrides** an earlier one - last-write-wins across sources):
+The `Authorization` header is derived from the `TaskPushNotificationConfig` the client supplied. Resolution order (the first source that produces a value wins, but a later source **overrides** an earlier one - last-write-wins across sources):
 
 1. **`config.token`** (string) → `Authorization: Bearer <token>` is set.
-2. **`config.authentication.schemes`** - the sender iterates the schemes in order. The first that matches a known kind wins:
-   - `bearer` (case-insensitive) → `Authorization: Bearer <config.authentication.credentials>` (only when `credentials` is a non-empty string).
+2. **`config.authentication.scheme`** - the sender maps the single scheme value (only when `credentials` is a non-empty string):
+   - `bearer` (case-insensitive) → `Authorization: Bearer <config.authentication.credentials>`.
    - `basic` (case-insensitive) → `Authorization: Basic <config.authentication.credentials>` (the value is taken verbatim - the client is responsible for the `base64(user:pass)` encoding).
-   - Any other scheme name → ignored (no header emitted for that scheme).
+   - Any other scheme → ignored (the `config.token` header, if any, stays).
 3. **Neither source is present (or both produced no value)** → no `Authorization` header is sent. The POST goes out unauthenticated. The webhook is responsible for rejecting unauthenticated requests (e.g., HTTP 401) if it needs them gated.
 
-Because `config.authentication.schemes` is applied **after** `config.token`, supplying both will let the schemes value override the token-derived header. In practice, clients typically use one source or the other. The override exists so a server can rewrite the auth shape at config-set time without losing per-task state.
+Because `config.authentication` is applied **after** `config.token`, supplying both will let the `authentication` value override the token-derived header. In practice, clients typically use one source or the other. The override exists so a server can rewrite the auth shape at config-set time without losing per-task state.
 
 This is the same resolution order as the Go ADK. Configurations transfer between languages unchanged.
 
@@ -2847,14 +2852,16 @@ Clients register push notifications on the initial `SendMessage` call via `SendM
 
 Deleting a config via `DeleteTaskPushNotificationConfig` is **idempotent** (A2A v1.0.1 section 3.1.10): deleting a config that is already gone, or one on an unknown task, returns `null` just like a successful delete rather than an error.
 
-The `PushNotificationConfig` shape (from the generated A2A schema):
+The `TaskPushNotificationConfig` shape (from the generated A2A schema):
 
 ```ts
-interface PushNotificationConfig {
+interface TaskPushNotificationConfig {
   /** Webhook URL to POST every `StreamResponse` notification to. */
   url: string;
   /** Optional unique identifier (e.g. UUID) for this config. Surfaced on `DeliveryResult.configId`. */
   id?: string;
+  /** The task this config belongs to. */
+  taskId?: string;
   /** Shorthand: -> `Authorization: Bearer <token>`. */
   token?: string;
   /** Richer auth metadata. Overrides `token` when present. */
@@ -2862,8 +2869,8 @@ interface PushNotificationConfig {
 }
 
 interface AuthenticationInfo {
-  /** First-match-wins order. Supported: 'bearer', 'basic' (case-insensitive). */
-  schemes: string[];
+  /** Supported: 'bearer', 'basic' (case-insensitive). */
+  scheme: string;
   /** Credential payload. Bearer: raw token. Basic: pre-encoded `base64(user:pass)`. */
   credentials?: string;
 }
@@ -2888,8 +2895,8 @@ curl -sS -X POST http://localhost:8080/ \
         "parts": [{ "text": "long-running job" }]
       },
       "configuration": {
-        "blocking": false,
-        "pushNotificationConfig": {
+        "returnImmediately": true,
+        "taskPushNotificationConfig": {
           "url": "https://example.com/webhooks/a2a",
           "token": "wh-secret-token"
         }
@@ -2993,11 +3000,11 @@ Until that wiring lands in the ADK itself, application code that wants to emit p
 ```ts
 import {
   HTTPPushNotificationSender,
-  type PushNotificationConfig,
+  type TaskPushNotificationConfig,
   type Task,
 } from '@inference-gateway/adk';
 
-declare function getConfigsForTask(taskId: string): readonly PushNotificationConfig[];
+declare function getConfigsForTask(taskId: string): readonly TaskPushNotificationConfig[];
 declare const taskEventBus: { on(event: string, listener: (task: Task) => void): void };
 
 const sender = new HTTPPushNotificationSender({ logger: console });
@@ -3496,7 +3503,7 @@ The TypeScript ADK is being grown in lockstep with the [Go ADK](https://github.c
 
 - The handler name, params shape, id semantics, validation rules, and blocking return contract (wait for terminal/interrupted unless `returnImmediately`) are **identical** to the Go implementation's `HandleMessageSend` / `CreateTaskFromMessage`.
 - Internal storage state (`PENDING`) and wire state (`TASK_STATE_SUBMITTED`) follow the same mapping as the Go ADK.
-- `CancelTask` mirrors the Go ADK's `CancelTask` in [`adk/server/task_manager.go`](https://github.com/inference-gateway/adk/blob/main/server/task_manager.go) - same per-state branch table (`PENDING` dropped from the queue - `IN_PROGRESS` / `INPUT_REQUIRED` aborted via the shared registry - terminal / unknown surfaced as JSON-RPC `-32602`), and same dead-letter on completion. The TypeScript ADK's [`TaskCancellationRegistry`](#taskcancellationregistry) is the structural equivalent of the Go ADK's `RegisterTaskCancelFunc` / `UnregisterTaskCancelFunc` / `runningTasks` map on `DefaultTaskManager`.
+- `CancelTask` mirrors the Go ADK's `CancelTask` in [`adk/server/task_manager.go`](https://github.com/inference-gateway/adk/blob/main/server/task_manager.go) - same per-state branch table (`PENDING` dropped from the queue - `IN_PROGRESS` / `INPUT_REQUIRED` aborted via the shared registry - terminal surfaced as JSON-RPC `-32002`, unknown as `-32001`), and same dead-letter on completion. The TypeScript ADK's [`TaskCancellationRegistry`](#taskcancellationregistry) is the structural equivalent of the Go ADK's `RegisterTaskCancelFunc` / `UnregisterTaskCancelFunc` / `runningTasks` map on `DefaultTaskManager`.
 - The `SendStreamingMessage` SSE wire format - CloudEvents v1.0 envelopes, `source = 'adk/agent'`, `subject = taskId`, and the `AGENT_EVENT_TYPE.*` constants - is **byte-identical** to the Go ADK's emitter in `server/agent_streamable.go`. Client implementations target one canonical wire contract regardless of which ADK the agent is built with.
 - `STREAMING_STATUS_UPDATE_INTERVAL` shares its name, default (`1s`), and accepted format with the Go ADK's `server/config/config.go`.
 - `DefaultBackgroundTaskHandler` mirrors the Go ADK's [`DefaultBackgroundTaskHandler`](https://github.com/inference-gateway/adk/blob/main/server/task_handler.go) - same iteration cap default (`50`), same `MAX_CHAT_COMPLETION_ITERATIONS` env var name, same reserved `input_required` tool and `message` / `prompt` / `question` arg-key fallback, and the same [usage extension](/a2a/#usage-extension) keys on `task.metadata`.
