@@ -97,7 +97,14 @@ The CLI uses a namespace-based layout: top-level verbs for server interactions, 
 ```bash
 a2a connect          # Test connection and print agent info
 a2a agent-card       # Fetch and display the full agent card
+a2a auth <token>     # Verify a credential against the server
+a2a interactive      # Open a terminal chat session (alias: chat)
+a2a version          # Print version, commit and build date
 ```
+
+`a2a auth <token>` sends one authenticated `ListTasks` request to prove the credential is accepted. When the public agent card advertises `capabilities.extendedAgentCard`, it also fetches the authenticated extended agent card and prints it under `extended_card`.
+
+`a2a interactive` streams replies by default. Pass `--background` (`-b`) to submit each message as a long-running task that is polled until it completes, and `--context-id <id>` to resume an existing conversation. Press Ctrl+T to switch modes during a session and Ctrl+C to quit.
 
 ### Config commands
 
@@ -131,24 +138,29 @@ output: yaml # or json
 
 ### Global flags
 
-| Flag           | Description                      | Default                 |
-| -------------- | -------------------------------- | ----------------------- |
-| `--server-url` | A2A server URL                   | `http://localhost:8080` |
-| `--timeout`    | Request timeout                  | `30s`                   |
-| `--debug`      | Enable debug logging             | `false`                 |
-| `--insecure`   | Skip TLS verification            | `false`                 |
-| `--config`     | Config file path                 | `~/.a2a.yaml`           |
-| `--output, -o` | Output format (`yaml` or `json`) | `yaml`                  |
+| Flag            | Description                                                                               | Default                 |
+| --------------- | ----------------------------------------------------------------------------------------- | ----------------------- |
+| `--server-url`  | A2A server URL                                                                            | `http://localhost:8080` |
+| `--timeout`     | Request timeout                                                                           | `30s`                   |
+| `--debug`       | Enable debug logging                                                                      | `false`                 |
+| `--insecure`    | Skip TLS verification                                                                     | `false`                 |
+| `--config`      | Config file path                                                                          | `~/.a2a.yaml`           |
+| `--output, -o`  | Output format (`yaml` or `json`)                                                          | `yaml`                  |
+| `--token`       | Credential sent to the A2A server                                                         | -                       |
+| `--auth-header` | Header carrying the credential. With `Authorization`, the value is prefixed with `Bearer` | `Authorization`         |
 
 ### `tasks list` flags
 
-| Flag                | Description                                                    | Default |
-| ------------------- | -------------------------------------------------------------- | ------- |
-| `--state`           | Filter by state: `submitted`, `working`, `completed`, `failed` | -       |
-| `--context-id`      | Filter by context ID                                           | -       |
-| `--limit`           | Maximum tasks to return                                        | `50`    |
-| `--offset`          | Number of tasks to skip                                        | `0`     |
-| `--include-history` | Include conversation history in the output                     | `false` |
+| Flag                  | Description                                | Default |
+| --------------------- | ------------------------------------------ | ------- |
+| `--state`             | Filter by task state (see below)           | -       |
+| `--context-id`        | Filter by context ID                       | -       |
+| `--limit`             | Maximum tasks to return                    | `50`    |
+| `--offset`            | Number of tasks to skip                    | `0`     |
+| `--include-history`   | Include conversation history in the output | `false` |
+| `--include-artifacts` | Include artifacts in the output            | `false` |
+
+`--state` accepts `submitted`, `working`, `input-required`, `auth-required`, `completed`, `canceled`, `failed` and `rejected`, or a raw `TASK_STATE_*` enum value such as `TASK_STATE_WORKING`.
 
 `--limit` and `--offset` are translated into the token-based pagination A2A v1.0.1 uses on the wire (`pageSize` / `pageToken`), so the flags stay the same but very large offsets depend on the agent honouring a numeric page token.
 
@@ -158,26 +170,39 @@ output: yaml # or json
 | ------------------ | ------------------------------------- |
 | `--history-length` | Number of history messages to include |
 
+### `tasks submit` and `tasks submit-streaming` flags
+
+| Flag           | Description                                                    |
+| -------------- | -------------------------------------------------------------- |
+| `--context-id` | Continue an existing context (a new one is generated if unset) |
+| `--task-id`    | Resume an existing task                                        |
+| `--raw`        | `submit-streaming` only - print raw event data                 |
+
 ## Common flows
 
 ### Inspect an agent card
 
 ```bash
 $ a2a connect --server-url http://localhost:8080
-
-Successfully connected to A2A server!
-
-Agent Information:
-  Name: My A2A Agent
-  Description: A helpful assistant agent
-  Version: 1.0.0
-  URL: http://localhost:8080
-
-Capabilities:
-  Streaming: true
-  Push Notifications: false
-  State Transition History: true
+agent:
+    capabilities:
+        extendedagentcard: null
+        extensions: []
+        pushnotifications: false
+        streaming: true
+    defaultinputmodes:
+        - text/plain
+    defaultoutputmodes:
+        - text/plain
+    description: A helpful assistant agent
+    ...
+    name: My A2A Agent
+    ...
+    version: 1.0.0
+connected: true
 ```
+
+`connect` prints a YAML document (JSON with `-o json`) with `connected: true` and the full agent card under `agent`. Keys are sorted, and YAML keys are the lowercased Go field names, so use `-o json` when you want the camelCase names from the wire.
 
 For the raw agent card payload:
 
@@ -191,14 +216,22 @@ By default, `tasks list` omits conversation history to keep output readable:
 
 ```bash
 $ a2a tasks list --state working --limit 5
-
-Tasks (Total: 23, Showing: 5)
-
-1. Task ID: task-abc123
-   Context ID: ctx-xyz789
-   Status: working
-   ...
+showing: 5
+tasks:
+    - artifacts: []
+      contextid: ctx-xyz789
+      history: []
+      id: task-abc123
+      metadata: null
+      status:
+        message: null
+        state: TASK_STATE_WORKING
+        timestamp: ...
+    ...
+total: 23
 ```
+
+`total` is the number of matching tasks on the server and `showing` is how many came back in this page.
 
 Pull the full record (including message bodies) with `--include-history`:
 
@@ -220,14 +253,22 @@ Returns the current message, status, parts, and any artifacts attached to the ta
 
 ```bash
 $ a2a tasks history ctx-xyz789
-
-Conversation History for Context: ctx-xyz789
-
-Task: task-abc123 (Status: completed)
-  1. [user] msg-123
-     1: I need help with my project
-  2. [assistant] msg-456
-     1: Hello! How can I help you today?
+context_id: ctx-xyz789
+tasks:
+    - contextid: ctx-xyz789
+      history:
+        - messageid: msg-123
+          parts: ...
+          role: ROLE_USER
+          ...
+        - messageid: msg-456
+          parts: ...
+          role: ROLE_AGENT
+          ...
+      id: task-abc123
+      status:
+        state: TASK_STATE_COMPLETED
+        ...
 ```
 
 ### Stream a task end-to-end
