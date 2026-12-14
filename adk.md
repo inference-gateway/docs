@@ -851,7 +851,7 @@ Every `TASK_RETENTION_CLEANUP_INTERVAL` tick the oldest finished tasks beyond ea
 
 ## Authentication
 
-Enable OIDC/OAuth2 bearer-token authentication with the `AUTH_*` variables. When enabled, the server validates tokens against the configured issuer before dispatching JSON-RPC calls.
+Protect `POST /a2a` with the `AUTH_*` variables. Pick one of two modes: OIDC/OAuth2 (`AUTH_ENABLED=true`), where the server validates tokens against the configured issuer before dispatching JSON-RPC calls, or a [static bearer token](#static-bearer-token) (`AUTH_TOKEN`) that needs no identity provider.
 
 | Variable          | Default                                               | Purpose                                                                                                     |
 | ----------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -859,6 +859,34 @@ Enable OIDC/OAuth2 bearer-token authentication with the `AUTH_*` variables. When
 | `AUTH_ISSUER_URL` | `http://keycloak:8080/realms/inference-gateway-realm` | OIDC issuer for discovery/JWKS.                                                                             |
 | `AUTH_CLIENT_ID`  | `inference-gateway-client`                            | OIDC client ID. Used as the expected token audience when `AUTH_AUDIENCE` is empty.                          |
 | `AUTH_AUDIENCE`   | _(empty)_                                             | Comma-separated list of accepted `aud` values, for example an API identifier. Empty means `AUTH_CLIENT_ID`. |
+| `AUTH_TOKEN`      | _(empty)_                                             | Static bearer token that protects `/a2a`. Mutually exclusive with `AUTH_ENABLED`.                           |
+
+### Static bearer token
+
+For an embedded or loopback agent that needs a shared secret but no identity provider, set `AUTH_TOKEN`. Every `/a2a` request must then carry `Authorization: Bearer <token>`. The server compares it in constant time and answers `401` with a `WWW-Authenticate` challenge otherwise. The agent card endpoint and `/health` stay public.
+
+`AUTH_TOKEN` and `AUTH_ENABLED=true` are mutually exclusive. With both set the server refuses to start with `AUTH_TOKEN and AUTH_ENABLED are mutually exclusive`.
+
+```bash
+export AUTH_TOKEN=s3cret-token
+```
+
+Declare the matching scheme on the card with `server.BearerTokenSecuritySchemes()`. It returns one HTTP `bearer` scheme keyed `bearer`, attached the same way as [`server.OIDCSecuritySchemes`](#declaring-security-schemes-on-the-card):
+
+```go
+schemes, security := server.BearerTokenSecuritySchemes()
+card.SecuritySchemes = schemes
+card.SecurityRequirements = security
+```
+
+Call the agent with the token on every request:
+
+```go
+c := client.NewClientWithConfig(&client.Config{
+	BaseURL: "http://127.0.0.1:8080",
+	Headers: map[string]string{"Authorization": "Bearer " + token},
+})
+```
 
 ### Card-driven authentication flow
 
@@ -1193,17 +1221,20 @@ Reference them in code as `server.BuildAgentName`, etc., when constructing the `
 
 **Core server** - the listener and top-level toggles.
 
-| Variable                           | Default   | Purpose                                     |
-| ---------------------------------- | --------- | ------------------------------------------- |
-| `SERVER_PORT`                      | `8080`    | HTTP listener port.                         |
-| `DEBUG`                            | `false`   | Verbose logging.                            |
-| `AGENT_URL`                        | _(unset)_ | Public URL advertised for the agent.        |
-| `AGENT_CARD_FILE_PATH`             | _(unset)_ | Path to a static agent-card JSON file.      |
-| `TIMEZONE`                         | `UTC`     | Timezone for timestamps.                    |
-| `STREAMING_STATUS_UPDATE_INTERVAL` | `1s`      | How often to emit streaming status updates. |
-| `SERVER_TLS_ENABLED`               | `false`   | Terminate TLS/HTTPS on the listener.        |
-| `SERVER_TLS_CERT_PATH`             | _(unset)_ | Path to the TLS certificate.                |
-| `SERVER_TLS_KEY_PATH`              | _(unset)_ | Path to the TLS private key.                |
+| Variable                           | Default   | Purpose                                            |
+| ---------------------------------- | --------- | -------------------------------------------------- |
+| `SERVER_HOST`                      | _(empty)_ | Listener bind address. Empty means all interfaces. |
+| `SERVER_PORT`                      | `8080`    | HTTP listener port.                                |
+| `DEBUG`                            | `false`   | Verbose logging.                                   |
+| `AGENT_URL`                        | _(unset)_ | Public URL advertised for the agent.               |
+| `AGENT_CARD_FILE_PATH`             | _(unset)_ | Path to a static agent-card JSON file.             |
+| `TIMEZONE`                         | `UTC`     | Timezone for timestamps.                           |
+| `STREAMING_STATUS_UPDATE_INTERVAL` | `1s`      | How often to emit streaming status updates.        |
+| `SERVER_TLS_ENABLED`               | `false`   | Terminate TLS/HTTPS on the listener.               |
+| `SERVER_TLS_CERT_PATH`             | _(unset)_ | Path to the TLS certificate.                       |
+| `SERVER_TLS_KEY_PATH`              | _(unset)_ | Path to the TLS private key.                       |
+
+Set `SERVER_HOST=127.0.0.1` to bind a loopback-only agent that other hosts cannot reach.
 
 **Agent / LLM client** (`AGENT_CLIENT_` prefix)
 
