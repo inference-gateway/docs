@@ -42,10 +42,10 @@ Pin a specific version or use a custom directory:
 
 ```bash
 # Specific version
-curl -fsSL https://raw.githubusercontent.com/inference-gateway/a2a-debugger/main/install.sh | bash -s -- --version v1.0.0
+curl -fsSL https://raw.githubusercontent.com/inference-gateway/a2a-debugger/main/install.sh | bash -s -- --version v0.11.4
 
 # Custom install location
-INSTALL_DIR=~/bin curl -fsSL https://raw.githubusercontent.com/inference-gateway/a2a-debugger/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/inference-gateway/a2a-debugger/main/install.sh | INSTALL_DIR=~/bin bash
 ```
 
 ### Go install
