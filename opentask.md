@@ -101,7 +101,7 @@ The extension connects to [`infer daemon`](/cli/#daemon) - the one hub that also
    enabled: true
    backend: extension
    extension:
-     port: 52789
+     port: 27789
      token: <shared secret; infer init seeds one>
    ```
 
@@ -141,7 +141,7 @@ The port must be one the daemon actually serves the extension on. In a pod the o
 
 ### Transport
 
-- The daemon listens on `ws://127.0.0.1:<port>/ws` (default port `52789`, `daemon.yaml` -> `binding.port`, falling back to `browser_use.yaml` -> `extension.port`). The extension dials in, because MV3 service workers cannot listen.
+- The daemon listens on `ws://127.0.0.1:<port>/ws` (default port `27789`, `daemon.yaml` -> `binding.port`, falling back to `browser_use.yaml` -> `extension.port`). The extension dials in, because MV3 service workers cannot listen.
 - Auth is a shared token (`binding.token` in `daemon.yaml`, falling back to `extension.token` in `browser_use.yaml`, copied into the extension options). Browser WebSocket clients cannot set headers, so the token rides in the first message.
 - One extension connection at a time. A newly authenticated connection replaces the previous one (service workers restart at will). The daemon sends WebSocket pings every ~20s to keep the service worker alive.
 - Only `chrome-extension://`, `moz-extension://`, `safari-web-extension://` (or absent) `Origin` headers are accepted.

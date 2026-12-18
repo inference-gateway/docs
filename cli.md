@@ -1222,7 +1222,7 @@ scheduler / heartbeat ----------------------------+
 
 | Subsystem           | What it does                                                                                                                                                                       |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Binding**         | Serves `ws://127.0.0.1:<port>/ws` (default `52789`) for the extension and the desktop app, behind an `Origin` check and a token. On its own `daemon.binding.enabled` switch        |
+| **Binding**         | Serves `ws://127.0.0.1:<port>/ws` (default `27789`) for the extension and the desktop app, behind an `Origin` check and a token. On its own `daemon.binding.enabled` switch        |
 | **Session workers** | One long-lived [`infer headless --serve`](#serve-worker---serve) process per thread, spawned in the thread's project directory, speaking AG-UI over stdio                          |
 | **Channels**        | Telegram and other [messaging channels](#channels), each sender mapped to its own thread                                                                                           |
 | **Scheduler**       | Cron jobs from the [local scheduler backend](#scheduling), run as threads instead of one-off processes                                                                             |
@@ -1243,7 +1243,7 @@ The daemon boots with the binding alone - channels, the scheduler and the heartb
 # ~/.infer/daemon.yaml
 binding:
   enabled: true
-  port: 52789 # optional; falls back to browser_use.extension.port
+  port: 27789 # optional; falls back to browser_use.extension.port
   token: <shared secret> # optional; falls back to browser_use.extension.token
 ```
 
@@ -1254,7 +1254,7 @@ The binding listens when `daemon.binding.enabled` is `true`, or - as before - wh
 enabled: true
 backend: extension
 extension:
-  port: 52789
+  port: 27789
   token: <shared secret; infer init seeds one>
 ```
 

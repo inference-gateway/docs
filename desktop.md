@@ -1556,11 +1556,11 @@ Ticking **Enable Browser Use (extension)** writes `~/.infer/browser_use.yaml`:
 enabled: true
 backend: extension
 extension:
-  port: 52789
+  port: 27789
   token: <generated when none is set>
 ```
 
-Only those keys are touched. Anything else you configured for the CLI passes through untouched. The connection is served by [`infer daemon`](/cli/#daemon) on `127.0.0.1:52789` (or on `extension.port` if you changed it), not by the app itself, and it comes up immediately - no restart.
+Only those keys are touched. Anything else you configured for the CLI passes through untouched. The connection is served by [`infer daemon`](/cli/#daemon) on `127.0.0.1:27789` (or on `extension.port` if you changed it), not by the app itself, and it comes up immediately - no restart.
 
 ### Connecting the extension
 
