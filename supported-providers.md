@@ -1,6 +1,6 @@
 ---
 title: Supported Providers
-description: Provider matrix for Inference Gateway covering OpenAI, Anthropic, Cohere, Groq, Cloudflare, Ollama, Ollama Cloud, Google, DeepSeek, Mistral, MiniMax, Moonshot, Nvidia, the audio-only ElevenLabs (speech, sound effects, music and avatar videos) and Mirelo (sound effects and video dubbing), with auth modes, default URLs, vision support, and per-provider request examples.
+description: Provider matrix for Inference Gateway covering OpenAI, Anthropic, Cohere, Groq, Cloudflare, Ollama, Ollama Cloud, Google, DeepSeek, Mistral, MiniMax, Moonshot, Nvidia, GreenPT, the audio-only ElevenLabs (speech, sound effects, music and avatar videos) and Mirelo (sound effects and video dubbing), with auth modes, default URLs, vision support, and per-provider request examples.
 ---
 
 # Supported Providers
@@ -29,6 +29,7 @@ Inference Gateway provides a unified interface to interact with multiple LLM pro
 | NVIDIA       | Bearer Token     | `https://integrate.api.nvidia.com/v1`                           | No             |
 | Z-AI         | Bearer Token     | `https://api.z.ai/api/coding/paas/v4`                           | No             |
 | WebWright    | Bearer Token     | `https://webwright.ai/v1`                                       | No             |
+| GreenPT      | Bearer Token     | `https://api.greenpt.ai/v1`                                     | No             |
 | ElevenLabs   | X-Header         | `https://api.elevenlabs.io/v1`                                  | No             |
 | Mirelo       | Bearer Token     | `https://api.mirelo.ai/v3`                                      | No             |
 
@@ -94,7 +95,7 @@ Each provider requires specific configuration through environment variables:
 
 <!-- GENERATED:provider-uppercase START (do not edit - run: task generate) -->
 
-Replace "PROVIDER" with the provider name (uppercase): OPENAI, DEEPSEEK, ANTHROPIC, COHERE, GROQ, CLOUDFLARE, OLLAMA_CLOUD, OLLAMA, LLAMACPP, GOOGLE, MISTRAL, MINIMAX, MOONSHOT, NVIDIA, ZAI, WEBWRIGHT, ELEVENLABS, MIRELO.
+Replace "PROVIDER" with the provider name (uppercase): OPENAI, DEEPSEEK, ANTHROPIC, COHERE, GROQ, CLOUDFLARE, OLLAMA_CLOUD, OLLAMA, LLAMACPP, GOOGLE, MISTRAL, MINIMAX, MOONSHOT, NVIDIA, ZAI, WEBWRIGHT, GREENPT, ELEVENLABS, MIRELO.
 
 <!-- GENERATED:provider-uppercase END (do not edit - run: task generate) -->
 
@@ -520,6 +521,32 @@ List available models:
 ```bash
 curl http://localhost:8080/v1/models?provider=zai
 ```
+
+### GreenPT Provider
+
+Generate content with GreenPT, an OpenAI-compatible provider. Set `GREENPT_API_KEY` and prefix model IDs with `greenpt/`:
+
+```bash
+curl -X POST http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "greenpt/deepseek-v4.1-flash-1214",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Explain the benefits of open-weight models."
+      }
+    ]
+  }'
+```
+
+List available models:
+
+```bash
+curl http://localhost:8080/v1/models?provider=greenpt
+```
+
+> **Note:** The GreenPT model catalog depends on your API key. List the models first to see which IDs your key can use.
 
 ### ElevenLabs Provider
 
