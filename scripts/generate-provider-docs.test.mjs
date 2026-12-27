@@ -55,6 +55,7 @@ test('fixture yields the full canonical provider set in schema order', () => {
     'nvidia',
     'zai',
     'webwright',
+    'greenpt',
     'elevenlabs',
     'mirelo',
   ]);

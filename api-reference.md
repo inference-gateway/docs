@@ -300,7 +300,7 @@ Get a list of available models for a specific provider. The `include`, `input_mo
 GET /v1/models?provider={provider}
 ```
 
-where `{provider}` is one of: `openai`, `anthropic`, `cohere`, `groq`, `cloudflare`, `ollama`, `ollama_cloud`, `google`, `deepseek`, `mistral`, `minimax`, `moonshot`, `nvidia`, `llamacpp`, `zai`, `elevenlabs`, `mirelo`, or `local` for the gateway's own [built-in engines](#list-all-models).
+where `{provider}` is one of: `openai`, `anthropic`, `cohere`, `groq`, `cloudflare`, `ollama`, `ollama_cloud`, `google`, `deepseek`, `mistral`, `minimax`, `moonshot`, `nvidia`, `llamacpp`, `zai`, `greenpt`, `elevenlabs`, `mirelo`, or `local` for the gateway's own [built-in engines](#list-all-models).
 
 **Query Parameters:**
 

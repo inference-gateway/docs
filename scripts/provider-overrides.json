@@ -116,6 +116,12 @@
       "keyLabel": "WebWright",
       "adkExampleModel": "<your-model-id>"
     },
+    "greenpt": {
+      "displayName": "GreenPT",
+      "urlLabel": "GreenPT",
+      "keyLabel": "GreenPT",
+      "adkExampleModel": "deepseek-v4.1-flash-1214"
+    },
     "elevenlabs": {
       "displayName": "ElevenLabs",
       "urlLabel": "ElevenLabs",

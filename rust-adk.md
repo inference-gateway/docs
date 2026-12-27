@@ -162,6 +162,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | NVIDIA       | `nvidia`                    | `nvidia/meta/llama-3.1-8b-instruct`        | `NVIDIA_API_KEY`                                   |
 | Z-AI         | `zai`                       | `glm-5.2`                                  | `ZAI_API_KEY`                                      |
 | WebWright    | `webwright`                 | `<your-model-id>`                          | `WEBWRIGHT_API_KEY`                                |
+| GreenPT      | `greenpt`                   | `deepseek-v4.1-flash-1214`                 | `GREENPT_API_KEY`                                  |
 
 <!-- GENERATED:adk-provider-table END (do not edit - run: task generate) -->
 

@@ -157,6 +157,11 @@ const webwrightSettings = [
   { variable: 'WEBWRIGHT_API_KEY', description: 'WebWright API Key', defaultValue: '""' },
 ];
 
+const greenptSettings = [
+  { variable: 'GREENPT_API_URL', description: 'GreenPT API URL', defaultValue: 'https://api.greenpt.ai/v1' },
+  { variable: 'GREENPT_API_KEY', description: 'GreenPT API Key', defaultValue: '""' },
+];
+
 const elevenlabsSettings = [
   { variable: 'ELEVENLABS_API_URL', description: 'ElevenLabs API URL', defaultValue: 'https://api.elevenlabs.io/v1' },
   { variable: 'ELEVENLABS_API_KEY', description: 'ElevenLabs API Key', defaultValue: '""' },
@@ -478,6 +483,10 @@ ElevenLabs and Mirelo are the exceptions to "LLM provider": neither has a chat-c
 
 <ConfigTable :rows="webwrightSettings" />
 
+#### GreenPT
+
+<ConfigTable :rows="greenptSettings" />
+
 #### ElevenLabs
 
 <ConfigTable :rows="elevenlabsSettings" />
@@ -711,6 +720,8 @@ NVIDIA_API_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_API_KEY=
 ZAI_API_URL=https://api.z.ai/api/coding/paas/v4
 ZAI_API_KEY=
+GREENPT_API_URL=https://api.greenpt.ai/v1
+GREENPT_API_KEY=
 ELEVENLABS_API_URL=https://api.elevenlabs.io/v1
 ELEVENLABS_API_KEY=
 ```
