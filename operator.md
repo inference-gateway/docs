@@ -173,6 +173,8 @@ Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://git
 
 Provider env vars referenced via Secrets follow the standard `valueFrom.secretKeyRef` pattern - see [Configuration](/configuration/) for the full list of variables each provider accepts.
 
+For [GreenPT](/supported-providers/#greenpt-provider), use an operator build that lists `greenpt` as a supported provider and a gateway image with GreenPT support. Set `spec.providers[].name` to `greenpt` and `enabled` to `true`. In that provider's `env` list, load `GREENPT_API_KEY` from a Secret using `valueFrom.secretKeyRef`. Set [`GREENPT_API_URL`](/configuration/#greenpt) only to override the default EU endpoint (`https://api.greenpt.ai/v1`).
+
 ### Gateway Server (`spec.server`)
 
 `spec.server.host`, `spec.server.port`, `spec.telemetry.metrics.host` and `spec.telemetry.metrics.port` configure the **gateway process itself**, not just the Deployment ports, probes and Service. The controller emits them as `SERVER_HOST`, `SERVER_PORT`, `TELEMETRY_METRICS_HOST` and `TELEMETRY_METRICS_PORT` on the gateway container, so any value in the CRD's `1024`-`65535` range works - not only the defaults:
