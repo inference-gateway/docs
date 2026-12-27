@@ -171,9 +171,9 @@ Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://git
 | `resources.requests` / `resources.limits`                                                                      | CPU and memory.                                                                                                                                                                            |
 | `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity,securityContext}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod).                                                                                   |
 
-Provider env vars referenced via Secrets follow the standard `valueFrom.secretKeyRef` pattern - see [Configuration](/configuration/) for the full list of variables each provider accepts.
+Before enabling a provider in `spec.providers[]`, check that both the installed operator and the gateway image support its `name`. See [Available Providers](/supported-providers/#available-providers) for authentication methods and default endpoints.
 
-For [GreenPT](/supported-providers/#greenpt-provider), use an operator build that lists `greenpt` as a supported provider and a gateway image with GreenPT support. Set `spec.providers[].name` to `greenpt` and `enabled` to `true`. In that provider's `env` list, load `GREENPT_API_KEY` from a Secret using `valueFrom.secretKeyRef`. Set [`GREENPT_API_URL`](/configuration/#greenpt) only to override the default EU endpoint (`https://api.greenpt.ai/v1`).
+Use the environment variable names in [Provider Settings](/configuration/#provider-settings). If the provider requires an API key, reference a Kubernetes Secret with `valueFrom.secretKeyRef` in that provider's `env` list.
 
 ### Gateway Server (`spec.server`)
 
