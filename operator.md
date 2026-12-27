@@ -171,7 +171,9 @@ Deploys the gateway proxy. Source: [`api/v1alpha1/gateway_types.go`](https://git
 | `resources.requests` / `resources.limits`                                                                      | CPU and memory.                                                                                                                                                                            |
 | `pod.{labels,annotations,containers,initContainers,volumes,nodeSelector,tolerations,affinity,securityContext}` | Shapes the pods the operator creates. See [Pod customization (`spec.pod`)](#pod-customization-spec-pod).                                                                                   |
 
-Provider env vars referenced via Secrets follow the standard `valueFrom.secretKeyRef` pattern - see [Configuration](/configuration/) for the full list of variables each provider accepts.
+Before enabling a provider in `spec.providers[]`, check that both the installed operator and the gateway image support its `name`. See [Available Providers](/supported-providers/#available-providers) for authentication methods and default endpoints.
+
+Use the environment variable names in [Provider Settings](/configuration/#provider-settings). If the provider requires an API key, reference a Kubernetes Secret with `valueFrom.secretKeyRef` in that provider's `env` list.
 
 ### Gateway Server (`spec.server`)
 
