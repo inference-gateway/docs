@@ -139,6 +139,22 @@ export default withMermaid(
       pageData.frontmatter.head ??= [];
       pageData.frontmatter.head.push(['link', { rel: 'canonical', href: canonicalUrl }]);
       pageData.frontmatter.head.push(['meta', { property: 'og:url', content: canonicalUrl }]);
+      if (pageData.relativePath === 'index.md') return;
+      if (pageData.title) {
+        const socialTitle = `${pageData.title} | ${SITE_NAME}`;
+        pageData.frontmatter.head.push(['meta', { property: 'og:title', content: socialTitle }]);
+        pageData.frontmatter.head.push(['meta', { name: 'twitter:title', content: socialTitle }]);
+      }
+      if (pageData.description) {
+        pageData.frontmatter.head.push([
+          'meta',
+          { property: 'og:description', content: pageData.description },
+        ]);
+        pageData.frontmatter.head.push([
+          'meta',
+          { name: 'twitter:description', content: pageData.description },
+        ]);
+      }
     },
     themeConfig: {
       logo: '/logo.png',
