@@ -230,7 +230,7 @@ Extension -> daemon, exactly one result per command id:
 - `content` is only meaningful for `read`, `image`/`image_mime_type` for `screenshot`, `tabs` for `tabs`. `events` carries optional browser-initiated notices (console lines and similar) and may always be empty.
 - `url`/`title` reflect the controlled tab after the action.
 
-One browser serves everyone, so the daemon serializes every command it receives - from its session workers, from the desktop app and from `browser` clients - and returns each answer to whoever asked, by `id`. A `browser_command` a `desktop` or `browser` client posts on the socket is answered only on that connection. A standalone [`infer headless --serve`](/cli/#serve-worker---serve) worker binds no port either: it writes the same `browser_command` line on **stdout** and waits for the matching `browser_result` line on **stdin**, so whoever owns the subprocess relays both frames to the extension. When no extension is connected the browser tools fail with `no browser extension connected on port <port>`, and every client learns about it from the [`browser_extension_status`](#browser-extension-status) frame.
+One browser serves everyone, so the daemon serializes every command it receives - from its session workers, from the desktop app and from `browser` clients - and returns each answer to whoever asked, by `id`. A `browser_command` a `desktop` or `browser` client posts on the socket is answered only on that connection. A standalone [`infer headless --serve`](/cli/#serve-worker-serve) worker binds no port either: it writes the same `browser_command` line on **stdout** and waits for the matching `browser_result` line on **stdin**, so whoever owns the subprocess relays both frames to the extension. When no extension is connected the browser tools fail with `no browser extension connected on port <port>`, and every client learns about it from the [`browser_extension_status`](#browser-extension-status) frame.
 
 ### Threads, conversations and resume
 
@@ -496,7 +496,7 @@ Listing one session's artifacts, or reading one over the socket rather than this
 
 ### Session artifacts
 
-A client can also list the files one **session** saved under its artifacts dir (`~/.infer/projects/<project-slug>/artifacts/<conversation id>/`) and read one of them. These are the frames behind the chat TUI's [`/artifacts` view](/cli/#browsing-the-sessions-artifacts).
+A client can also list the files one **session** saved under its artifacts dir (`~/.infer/projects/<project-slug>/artifacts/<conversation id>/`) and read one of them. These are the frames behind the chat TUI's [`/artifacts` view](/cli/#browsing-the-session-s-artifacts).
 
 Client -> daemon, list them:
 

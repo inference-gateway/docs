@@ -429,7 +429,7 @@ infer chat
 
 **Prerequisite:** the [`gh` CLI](#github-operations) must be installed and authenticated, and the working directory must be a git repository with a remote. The feature **gracefully no-ops** when `gh` is missing, the directory is not a git repo, the repo has no remote, or authentication has expired - the dropdown simply shows nothing.
 
-Both halves are available to [daemon](#daemon) and [worker](#serve-worker---serve) clients, so the browser extension and the desktop app offer the same `#` autocomplete: the [`list_issues`](/opentask/#github-issue-references) frame answers with the project's recent open issues, and the worker expands the `#N` tokens of a `run_agent_input` (or `user_message`) text part before the run starts. A token counts when it starts the text or follows whitespace, at most **10 distinct issues** are expanded per message, and a token whose fetch fails - or one past the cap - is left in place as the raw `#N`.
+Both halves are available to [daemon](#daemon) and [worker](#serve-worker-serve) clients, so the browser extension and the desktop app offer the same `#` autocomplete: the [`list_issues`](/opentask/#github-issue-references) frame answers with the project's recent open issues, and the worker expands the `#N` tokens of a `run_agent_input` (or `user_message`) text part before the run starts. A token counts when it starts the text or follows whitespace, at most **10 distinct issues** are expanded per message, and a token whose fetch fails - or one past the cap - is left in place as the raw `#N`.
 
 #### Resuming a session (`--session-id`)
 
@@ -477,7 +477,7 @@ The row is configured under `status_bar` in [`~/.infer/composer.yaml`](/configur
 | Theme     | `Theme`                                  | Opens the theme selector to change the TUI color scheme.                                                                                                                                                                                                                                                              |
 | Reconnect | `Reconnecting...` / `Reconnecting (N/M)` | Shown in red when the stream has stalled and the CLI is reconnecting. `N` is the current attempt, `M` is `client.retry.max_attempts`. Input is blocked until the stream recovers or all attempts are exhausted.                                                                                                       |
 | Duration  | `3s` / `1m5s`                            | The time the agent has worked in this session, next to the cost indicator. Whole seconds only. Nothing is rendered before the session's first run.                                                                                                                                                                    |
-| Artifacts | `⬇ artifacts`                            | Opens the [session artifacts view](#browsing-the-sessions-artifacts), the same view `/artifacts` opens. Hidden with `composer.status_bar.indicators.artifacts: false`.                                                                                                                                                |
+| Artifacts | `⬇ artifacts`                            | Opens the [session artifacts view](#browsing-the-session-s-artifacts), the same view `/artifacts` opens. Hidden with `composer.status_bar.indicators.artifacts: false`.                                                                                                                                               |
 | Room      | `Room: -` / `Room: #<room>`              | The room the chat is in. Opens the room dropdown that [enters a room](#rooms-in-the-chat-tui). Hidden with `composer.status_bar.indicators.room: false` (default: `true`).                                                                                                                                            |
 
 ##### Session working time
@@ -744,7 +744,7 @@ The output format is controlled by the `--format` flag (renamed from the legacy 
 
 - `json` (default) - newline-delimited JSON (JSONL), one compact object per line, suitable for programmatic consumption
 - `json-pretty` - same per-turn stream as `json` with each object indented across multiple lines for human reading
-- `ag-ui` - spec-compliant AG UI framed output with `TEXT_MESSAGE_START/CONTENT/END` framing and a fresh message id per turn. A `token_usage` custom event follows every LLM step. The terminal `RUN_FINISHED` event carries the session totals in its [`result`](#ag-ui-run-finished-result), or the [`cancelled` outcome](#ag-ui-cancelled-runs) when the turn was stopped. Resuming with `--session-id` opens the run with a [`MESSAGES_SNAPSHOT`](#ag-ui-resume-snapshot) of the restored conversation. Implied by [`--serve`](#serve-worker---serve)
+- `ag-ui` - spec-compliant AG UI framed output with `TEXT_MESSAGE_START/CONTENT/END` framing and a fresh message id per turn. A `token_usage` custom event follows every LLM step. The terminal `RUN_FINISHED` event carries the session totals in its [`result`](#ag-ui-run-finished-result), or the [`cancelled` outcome](#ag-ui-cancelled-runs) when the turn was stopped. Resuming with `--session-id` opens the run with a [`MESSAGES_SNAPSHOT`](#ag-ui-resume-snapshot) of the restored conversation. Implied by [`--serve`](#serve-worker-serve)
 - `text` - human-readable plain text output
 
 ```bash
@@ -975,7 +975,7 @@ The same outcome reaches [daemon](#daemon) clients that send an `interrupt` fram
 
 ##### AG-UI next-step suggestion state
 
-A [serve worker](#serve-worker---serve) carries the same one-line [next-step suggestion](#next-step-suggestions) the chat TUI shows as ghost text on the run state, under the `nextStepSuggestion` key. It is patched with a `STATE_DELTA` **just before** the terminal `RUN_FINISHED` or `RUN_ERROR`, so a host renders the suggestion for the turn that just ended:
+A [serve worker](#serve-worker-serve) carries the same one-line [next-step suggestion](#next-step-suggestions) the chat TUI shows as ghost text on the run state, under the `nextStepSuggestion` key. It is patched with a `STATE_DELTA` **just before** the terminal `RUN_FINISHED` or `RUN_ERROR`, so a host renders the suggestion for the turn that just ended:
 
 ```json
 {
@@ -1054,7 +1054,7 @@ The full per-event reference lives with the CLI source, in [`docs/ag-ui-output.m
 
 #### Writing the result to a file (`--result-file`)
 
-`infer headless` accepts a `--result-file <path>` flag that **atomically** writes the final assistant message and the run outcome as JSON to `<path>` on exit. The [Agent tool](#local-subagents-agent-tool) uses it to harvest the result of an **interactive** (tmux pane) subagent only - headless subagents report each turn on stdout instead, see [`--keep-alive`](#keeping-the-session-alive---keep-alive). The flag is useful on its own whenever a script needs the final answer as a file rather than by parsing the stdout stream.
+`infer headless` accepts a `--result-file <path>` flag that **atomically** writes the final assistant message and the run outcome as JSON to `<path>` on exit. The [Agent tool](#local-subagents-agent-tool) uses it to harvest the result of an **interactive** (tmux pane) subagent only - headless subagents report each turn on stdout instead, see [`--keep-alive`](#keeping-the-session-alive-keep-alive). The flag is useful on its own whenever a script needs the final answer as a file rather than by parsing the stdout stream.
 
 ```bash
 infer headless "Summarize the open PRs" --result-file /tmp/result.json
@@ -1072,7 +1072,7 @@ Use it whenever the task text comes from somewhere you do not control, so an unt
 
 #### Keeping the session alive (`--keep-alive`)
 
-`infer headless --keep-alive <task>` does not exit when the task turn ends. It keeps the process and the session alive and reads further work from stdin: each [`run_agent_input`](#serve-worker---serve) frame runs as **another turn in the same session**, so follow-ups keep the accumulated context instead of starting over. Every finished turn is reported as one `subagent_turn` line on stdout, and closing stdin (**EOF**) ends the run.
+`infer headless --keep-alive <task>` does not exit when the task turn ends. It keeps the process and the session alive and reads further work from stdin: each [`run_agent_input`](#serve-worker-serve) frame runs as **another turn in the same session**, so follow-ups keep the accumulated context instead of starting over. Every finished turn is reported as one `subagent_turn` line on stdout, and closing stdin (**EOF**) ends the run.
 
 ```bash
 infer headless --keep-alive --session-id sub-1 "Review the auth module" <<'FRAMES'
@@ -1093,9 +1093,9 @@ Each turn prints a line like:
 }
 ```
 
-The line is the [`--result-file`](#writing-the-result-to-a-file---result-file) JSON shape plus `"type": "subagent_turn"` and `done`, so a consumer that already parses result files needs no new parser.
+The line is the [`--result-file`](#writing-the-result-to-a-file-result-file) JSON shape plus `"type": "subagent_turn"` and `done`, so a consumer that already parses result files needs no new parser.
 
-`--format text` and [`--serve`](#serve-worker---serve) are **rejected** with `--keep-alive`: the first has no frame to carry a turn line, and the second is already a long-lived worker with its own AG-UI protocol. This is the shape the [Agent tool](#local-subagents-agent-tool) spawns its async **headless** subagents in - see [headless keep-alive lifecycle](#headless-keep-alive-lifecycle).
+`--format text` and [`--serve`](#serve-worker-serve) are **rejected** with `--keep-alive`: the first has no frame to carry a turn line, and the second is already a long-lived worker with its own AG-UI protocol. This is the shape the [Agent tool](#local-subagents-agent-tool) spawns its async **headless** subagents in - see [headless keep-alive lifecycle](#headless-keep-alive-lifecycle).
 
 #### Resuming a session (`--session-id`)
 
@@ -1116,7 +1116,7 @@ infer headless "Continue the refactoring" --session-id abc-123-def
 
 **Fallback:** If the session cannot be loaded (e.g. the ID does not exist or storage is disabled), the CLI prints a visible notice and starts a new session under the requested ID.
 
-The same flag is also available on [`infer chat --session-id`](#resuming-a-session---session-id) for resuming chat sessions interactively.
+The same flag is also available on [`infer chat --session-id`](#resuming-a-session-session-id) for resuming chat sessions interactively.
 
 ##### AG-UI resume snapshot
 
@@ -1223,7 +1223,7 @@ scheduler / heartbeat ----------------------------+
 | Subsystem           | What it does                                                                                                                                                                       |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Binding**         | Serves `ws://127.0.0.1:<port>/ws` (default `27789`) for the extension and the desktop app, behind an `Origin` check and a token. On its own `daemon.binding.enabled` switch        |
-| **Session workers** | One long-lived [`infer headless --serve`](#serve-worker---serve) process per thread, spawned in the thread's project directory, speaking AG-UI over stdio                          |
+| **Session workers** | One long-lived [`infer headless --serve`](#serve-worker-serve) process per thread, spawned in the thread's project directory, speaking AG-UI over stdio                            |
 | **Channels**        | Telegram and other [messaging channels](#channels), each sender mapped to its own thread                                                                                           |
 | **Scheduler**       | Cron jobs from the [local scheduler backend](#scheduling), run as threads instead of one-off processes                                                                             |
 | **Heartbeat**       | Periodic self-checks and the artifact poller that pulls conversations back from the [GitHub backend](#scheduling-github-backend)                                                   |
@@ -1672,7 +1672,7 @@ The CLI repo's [`examples/session-teleport`](https://github.com/inference-gatewa
 
 Its `k8s-mcp` workspace gives its pods the example's demo MCP server through [`mcp_servers`](#mcp-servers-for-the-pod-mcp-servers): the server's `x-api-key` is written as a `${DEMO_MCP_KEY}` reference in the laptop's `mcp.yaml`, the pod expands it from the Secret its `secrets` name, and `infer mcp status` in the pod lists the server as connected. Its `include_tools` passes only `get_time` and `calculate` to the pod, so the walkthrough installs the operator at v0.34.0. The laptop's own chats leave that server off, since only the cluster reaches it.
 
-Its `k8s-desktop` workspace records the browser scenario it runs, and both ways of getting a recording out of the pod are set up there: `/artifacts` in the chat TUI to [grab one file](#browsing-the-sessions-artifacts) onto your machine, and an upload hook that mirrors every finished run's artifacts to a RustFS bucket for the bulk path.
+Its `k8s-desktop` workspace records the browser scenario it runs, and both ways of getting a recording out of the pod are set up there: `/artifacts` in the chat TUI to [grab one file](#browsing-the-session-s-artifacts) onto your machine, and an upload hook that mirrors every finished run's artifacts to a RustFS bucket for the bulk path.
 
 ### Clients and the handshake
 
@@ -1806,7 +1806,7 @@ A completed task's status message is the run's **final assistant message**. A ta
 
 **Sessions:** the A2A `contextId` becomes the session the run stores its conversation under, so a peer that reuses one `contextId` across tasks continues the **same session** and keeps the accumulated context. A `contextId` is limited to letters, digits, `_` and `-` (up to 128 characters), because it becomes a storage key.
 
-Served tasks always run with [`--prompt-only`](#running-the-task-as-a-plain-prompt---prompt-only), so task text is never interpreted as a shortcut or a direct call.
+Served tasks always run with [`--prompt-only`](#running-the-task-as-a-plain-prompt-prompt-only), so task text is never interpreted as a shortcut or a direct call.
 
 ### The daemon log
 
@@ -2190,7 +2190,7 @@ LLAMACPP_API_URL=https://<instance>-8080.proxy.runpod.net/v1
 LLAMACPP_API_KEY=<token generated for the instance>
 ```
 
-The key is generated per instance and passed to llama.cpp as its `--api-key`, so the server is not open to whoever finds the URL. Point the gateway at the two values and the model is just another one in the catalogue - see the [llama.cpp provider](/supported-providers/#llamacpp-provider).
+The key is generated per instance and passed to llama.cpp as its `--api-key`, so the server is not open to whoever finds the URL. Point the gateway at the two values and the model is just another one in the catalogue - see the [llama.cpp provider](/supported-providers/#llama-cpp-provider).
 
 **The RunPod API key** is management-plane only, used for the create, list and destroy calls. It is read from `RUNPOD_API_KEY` in the environment or [`~/.infer/auth.yaml`](#provider-api-keys), and asked for and saved to `auth.yaml` on first use. The older `provisioner` block in `config.yaml` and its `provisioner.runpod.api_key` still work with a deprecation warning that points at `compute.yaml` and `auth.yaml`.
 
@@ -2302,7 +2302,7 @@ Open the laptop's terminal URL, accept its self-signed certificate, click `+` fo
 3. `browse to example.com`. The model takes a screenshot, clicks into the browser, presses `ctrl+l`, types the URL and presses `enter` - each one a `Computer` call on the desktop, with the Screen view following along.
 4. The run stops at the site's cookie dialog, which the agent cannot get past. Click **Take over**, dismiss the dialog yourself in the image, then click **Done**. The agent continues from a fresh screenshot of the page you left behind.
 
-The same example also ships a real-model variant that runs the agent in [Auto+Judge](#autojudge-mode) with a decision model approving each click.
+The same example also ships a real-model variant that runs the agent in [Auto+Judge](#auto-judge-mode) with a decision model approving each click.
 
 ### Screen Protocol Frames
 
@@ -3732,7 +3732,7 @@ A daemon client switches a running thread the same way with the [`select_agent` 
 
 The `mode` controls where subagents run. Either way the result aggregates back into the main context exactly the same - interactive is "headless plus a tmux pane attached to the live process":
 
-- `headless` (the **shipped default**) - each subagent runs in the background as an [`infer headless --keep-alive`](#keeping-the-session-alive---keep-alive) subprocess whose stdin the parent holds open. Results aggregate back into the main context.
+- `headless` (the **shipped default**) - each subagent runs in the background as an [`infer headless --keep-alive`](#keeping-the-session-alive-keep-alive) subprocess whose stdin the parent holds open. Results aggregate back into the main context.
 - `interactive` - each subagent runs in a live **tmux** pane/window you can watch while it works.
 
 tmux is an **optional runtime dependency**, required only for interactive mode (headless needs nothing extra). Interactive mode must be run from **inside tmux** (`$TMUX` set). Panes always open as a **vertical split**, and when you are not inside tmux (or tmux is not installed) the call **warns and runs headless** - there is nothing to configure either way.
@@ -5219,7 +5219,7 @@ Invoke it with `/bug <context>`, where `<context>` is a one-line description of 
 
 The skill runs four phases, and **nothing is ever posted without your explicit approval**:
 
-1. **Gather.** It asks up to four follow-up questions in a single `AskUserQuestion` round (the trigger, expected vs actual, frequency, and your OS / terminal / `infer version`). Every question offers a **`Just reproduce it`** option that ends questioning immediately. In a non-interactive run ([headless](#headless-mode), [channels](#channels), [scheduled](#schedule)) there is nobody to ask, so it skips straight to reproducing.
+1. **Gather.** It asks up to four follow-up questions in a single `AskUserQuestion` round (the trigger, expected vs actual, frequency, and your OS / terminal / `infer version`). Every question offers a **`Just reproduce it`** option that ends questioning immediately. In a non-interactive run ([headless](#headless-agent-stream-output), [channels](#channels), [scheduled](#schedule)) there is nobody to ask, so it skips straight to reproducing.
 2. **Reproduce.** It works in a `mktemp -d` scratch directory so your project is never modified, drives terminal and TUI bugs through the `tmux` built-in (using `INFER_GATEWAY_MOCK=true` to exercise the CLI's own chat UI without a real LLM) and GUI bugs through the Computer tools, and reproduces the bug twice before trusting the recipe. The minimal step list it keeps becomes the issue's "Steps to Reproduce". If it genuinely cannot reproduce the bug, it says so rather than inventing steps.
 3. **Record (opt-in).** Only after the bug reproduces, and only with your consent, it records a short clip and converts it to a GIF with `ffmpeg`, kept under GitHub's 10 MB image limit. Recording is **off by default** - it needs `computer_use.recording.enabled` in `~/.infer/computer_use.yaml` (see [Screen recording](#screen-recording)). The skill never edits that config for you. It records **window** or **region** only, never the whole screen, screenshots the target window first to check for secrets, and prints the GIF's local path for you to review - it never uploads anything itself.
 4. **File.** It searches for duplicates with `gh issue list`, drafts the issue on the org `bug_report.md` template (a `[BUG]`-prefixed title, the `bug` label, and the Summary / Steps to Reproduce / Expected Behavior / Actual Behavior sections) with tokens, emails, hostnames and home-directory paths redacted, then asks for consent. On approval it hands off to `gh issue create --web`, which opens the prefilled form in your browser so you can drag the GIF in and submit it yourself - GitHub has no issue-attachment API, so the browser step doubles as the final review.
@@ -5267,7 +5267,7 @@ It also answers read-only questions (`/config what is my max_turns`) and stops t
 The flow is resolve, confirm, write, reload, and **nothing is written without your explicit approval**:
 
 1. **Resolve the key.** It maps the request to one or more dotted keys (`gateway.timeout`, `agent.model`, `chat.theme`, ...) and reads each with `infer config get <key>`. An unknown key is reported as such rather than guessed. An ambiguous request gets one `AskUserQuestion` round with the candidate keys. It never runs a bare `infer config get` (or a whole `gateway` / `telemetry` section), because that would print the gateway API key and telemetry headers into the conversation.
-2. **Confirm.** It shows the change as `key: old -> new` plus the file it will be written to - `~/.infer/config.yaml` by default, or the project `.infer/config.yaml` when you asked for a project override - and waits for `Apply`. If you cancel, or there is no interactive user ([headless](#headless-mode), [channels](#channels), [scheduled](#schedule)), it changes nothing and hands you the exact `infer config set` command instead.
+2. **Confirm.** It shows the change as `key: old -> new` plus the file it will be written to - `~/.infer/config.yaml` by default, or the project `.infer/config.yaml` when you asked for a project override - and waits for `Apply`. If you cancel, or there is no interactive user ([headless](#headless-agent-stream-output), [channels](#channels), [scheduled](#schedule)), it changes nothing and hands you the exact `infer config set` command instead.
 3. **Apply.** It writes the value with [`infer config set`](#configuration-commands) (adding `--project` only for an override), then reads the key back. If the value still reads as before, a project config or an `INFER_*` variable [takes precedence](#configuration-precedence) - it names the winning source rather than writing again.
 4. **Hand back `/reload`.** It ends by telling you to type [`/reload`](#reloading-configuration-in-chat), and never claims the running session already uses the new value - only `/reload` knows which keys apply live.
 
@@ -6557,7 +6557,7 @@ Two cases leave the session exactly as it was, with the error shown instead:
 - **The new config fails validation.** The previous config stays active.
 - **The agent is busy.** `/reload` reports `agent is busy, run /reload after this turn` rather than swapping config under a running turn.
 
-`/reload` is only available in `infer chat` - [headless](#headless-mode) and [scheduled](#schedule) runs load their config once at startup.
+`/reload` is only available in `infer chat` - [headless](#headless-agent-stream-output) and [scheduled](#schedule) runs load their config once at startup.
 
 ## Telemetry
 
@@ -6886,7 +6886,7 @@ These show as `command` in autocomplete:
 | `/agents`             | View every configured agent - local Markdown presets and remote A2A agents - with their state     | `/agents`                           |
 | `/tasks`              | View background work (A2A tasks, shells, subagents) with live status and captured output          | `/tasks`                            |
 | `/tools`              | View a filterable list of tools available in the current agent mode, including MCP tools          | `/tools`                            |
-| `/artifacts`          | Browse the current session's [artifacts](#browsing-the-sessions-artifacts) and save one here      | `/artifacts`                        |
+| `/artifacts`          | Browse the current session's [artifacts](#browsing-the-session-s-artifacts) and save one here     | `/artifacts`                        |
 | `/stats`              | Summarize the session's token usage, tool outcomes, and cost (mirrors `infer stats`)              | `/stats`                            |
 | `/traces [id]`        | Render a session's trace span tree offline (mirrors `infer traces`)                               | `/traces`, `/traces abc-123-def`    |
 | `/voice [seconds]`    | Record the mic and transcribe to the input field (requires [speech-to-text](#speech-to-text))     | `/voice`, `/voice 8`                |
@@ -7340,7 +7340,7 @@ infer conversations list --format json | jq '.conversations[] | {id, invoked_by,
 **Session id resolution:**
 
 `<session-id>` is resolved the same way as [`infer headless --session-id`](#resuming-a-session-session-id) and
-[`infer chat --session-id`](#resuming-a-session---session-id): a literal UUID is used
+[`infer chat --session-id`](#resuming-a-session-session-id): a literal UUID is used
 as-is, while any other value is treated as a session group key and resolved to that group's
 current session id (registering the group if it is new). This means you can show a conversation
 by group name such as `channel-telegram-12345`.
