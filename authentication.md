@@ -41,19 +41,19 @@ The gateway only verifies tokens against the issuer's public keys - it never req
 
 A token whose `aud` claim is **absent entirely** is accepted when its `client_id` claim matches one of the configured values. This is the check AWS documents for resource servers, and it is how Amazon Cognito machine-to-machine tokens work - they carry `client_id`, `token_use` and `scope`, but no `aud`.
 
-The rest of this page documents the Go gateway. For agents built with the [TypeScript ADK](/typescript-adk#authentication), the same OIDC contract applies but the env-var names are different - see the cross-reference below.
+The rest of this page documents the Go gateway. For agents built with the [TypeScript ADK](/typescript-adk/#authentication-loadauthconfigfromenv), the same OIDC contract applies but the env-var names are different - see the cross-reference below.
 
 ### Env-var naming: Go gateway vs. TypeScript ADK
 
 The Go gateway and the TypeScript ADK ship separately and each pins its own canonical config struct, so the env-var names differ even though the underlying OIDC flow is identical. Use the column that matches whichever surface you're configuring - don't share an `.env` between them without translating.
 
-| Setting               | Go gateway                         | TypeScript ADK ([details](/typescript-adk#authentication)) |
-| --------------------- | ---------------------------------- | ---------------------------------------------------------- |
-| Enable / disable      | `AUTH_ENABLED`                     | `AUTH_ENABLED`                                             |
-| OIDC issuer URL       | `AUTH_OIDC_ISSUER`                 | `AUTH_ISSUER_URL`                                          |
-| OAuth2 client id      | `AUTH_OIDC_CLIENT_ID`              | `AUTH_CLIENT_ID`                                           |
-| Accepted `aud` values | `AUTH_OIDC_AUDIENCE`               | -                                                          |
-| OAuth2 client secret  | not used (token verification only) | `AUTH_CLIENT_SECRET`                                       |
+| Setting               | Go gateway                         | TypeScript ADK ([details](/typescript-adk/#authentication-loadauthconfigfromenv)) |
+| --------------------- | ---------------------------------- | --------------------------------------------------------------------------------- |
+| Enable / disable      | `AUTH_ENABLED`                     | `AUTH_ENABLED`                                                                    |
+| OIDC issuer URL       | `AUTH_OIDC_ISSUER`                 | `AUTH_ISSUER_URL`                                                                 |
+| OAuth2 client id      | `AUTH_OIDC_CLIENT_ID`              | `AUTH_CLIENT_ID`                                                                  |
+| Accepted `aud` values | `AUTH_OIDC_AUDIENCE`               | -                                                                                 |
+| OAuth2 client secret  | not used (token verification only) | `AUTH_CLIENT_SECRET`                                                              |
 
 Both surfaces verify Bearer tokens against the issuer's JWKS, reject unauthenticated requests with HTTP `401` + `WWW-Authenticate: Bearer`, and keep their respective health endpoints public. The TypeScript ADK additionally returns a JSON-RPC `-32001` envelope on the JSON-RPC endpoint and leaves `/.well-known/agent-card.json` public so A2A clients can negotiate auth from the advertised security scheme.
 
@@ -324,5 +324,5 @@ After setting up authentication, consider:
 - Implementing [Role-Based Access Control (RBAC)](https://www.keycloak.org/docs/latest/server_admin/#roles) in Keycloak
 - Configuring [token exchange](https://www.keycloak.org/docs/latest/server_admin/#_token-exchange) for service-to-service communication
 - Setting up [multi-factor authentication](https://www.keycloak.org/docs/latest/server_admin/#_otp-policies) for enhanced security
-- Protecting an agent built on the [TypeScript ADK](/typescript-adk#authentication) with the same OIDC issuer (note the [different env-var names](#env-var-naming-go-gateway-vs-typescript-adk))
+- Protecting an agent built on the [TypeScript ADK](/typescript-adk/#authentication-loadauthconfigfromenv) with the same OIDC issuer (note the [different env-var names](#env-var-naming-go-gateway-vs-typescript-adk))
 - Managing the gateway and its OIDC settings declaratively with the [Kubernetes Operator](/operator/#authentication-oidc) via `spec.auth.oidc`

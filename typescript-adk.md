@@ -120,7 +120,7 @@ When `AUTH_ENABLED` is truthy and any of the other three is empty, the authentic
 
 | Variable                             | Default | Purpose                                                                                        |
 | ------------------------------------ | ------- | ---------------------------------------------------------------------------------------------- |
-| `MAX_CHAT_COMPLETION_ITERATIONS`     | `50`    | Tool-calling loop ceiling, see [the cap](#max_chat_completion_iterations-environment-variable) |
+| `MAX_CHAT_COMPLETION_ITERATIONS`     | `50`    | Tool-calling loop ceiling, see [the cap](#max-chat-completion-iterations-environment-variable) |
 | `STREAMING_STATUS_UPDATE_INTERVAL`   | `1000`  | Throttle between streaming status updates, `0` disables throttling                             |
 | `AGENT_CLIENT_TOOLS_CREATE_ARTIFACT` | `false` | Auto-registers the reserved `create_artifact` tool (`true` or `1` only)                        |
 
@@ -1257,7 +1257,7 @@ What the example covers, by file:
 For a single user prompt that triggers one tool call before the final answer, the SSE stream emits this exact sequence (UUIDs and timestamps differ per run):
 
 1. `adk.agent.task.status.changed` - `state=TASK_STATE_WORKING`, `final=false`. First frame. Marks the transition out of `PENDING`.
-2. Zero or more periodic `adk.agent.task.status.changed` keep-alive frames at [`STREAMING_STATUS_UPDATE_INTERVAL`](#streaming_status_update_interval-environment-variable) (default `1s`), `final=false`.
+2. Zero or more periodic `adk.agent.task.status.changed` keep-alive frames at [`STREAMING_STATUS_UPDATE_INTERVAL`](#streaming-status-update-interval-environment-variable) (default `1s`), `final=false`.
 3. `adk.agent.delta` - first assistant token batch, if the model emits text before the tool call. May be absent when the model jumps straight to a tool call.
 4. `adk.agent.tool.started` - the model requested `get_weather`. Payload carries the JSON-stringified `arguments`.
 5. `adk.agent.tool.completed` - the tool finished. (`adk.agent.tool.failed` is emitted instead when the tool throws.)
@@ -1269,11 +1269,11 @@ For a single user prompt that triggers one tool call before the final answer, th
 
 Other terminal states are possible:
 
-- `state=TASK_STATE_INPUT_REQUIRED` if the LLM invokes the reserved [`input_required`](#reserved-input_required-tool) tool. An `adk.agent.input.required` frame carrying the prompt precedes the terminal status frame. The task stays in storage so a subsequent `SendStreamingMessage` or `SendMessage` against the same `contextId` resumes it.
+- `state=TASK_STATE_INPUT_REQUIRED` if the LLM invokes the reserved [`input_required`](#reserved-input-required-tool) tool. An `adk.agent.input.required` frame carrying the prompt precedes the terminal status frame. The task stays in storage so a subsequent `SendStreamingMessage` or `SendMessage` against the same `contextId` resumes it.
 - `state=TASK_STATE_CANCELED` if the client disconnects, the server shuts down, or [`CancelTask`](#the-canceltask-json-rpc-method) fires during the run.
 - `state=TASK_STATE_FAILED` if the iteration cap is hit or the executor throws. The terminal frame embeds the error text in `status.message`.
 
-The full event-type matrix exposed on `AGENT_EVENT_TYPE` is documented in [CloudEvents v1.0 envelope shape](#cloudevents-v10-envelope-shape).
+The full event-type matrix exposed on `AGENT_EVENT_TYPE` is documented in [CloudEvents v1.0 envelope shape](#cloudevents-v1-0-envelope-shape).
 
 #### Switching providers and models
 
@@ -2933,7 +2933,7 @@ curl -sS -X POST http://localhost:8080/ \
 
 Each subsequent state transition (`SUBMITTED` -> `WORKING` -> `COMPLETED` / `FAILED` / `CANCELLED` / `INPUT_REQUIRED`) produces one POST per registered config carrying the [`StreamResponse`](#wire-payload-streamresponse) payload.
 
-> **Clients can register multiple configs per task** via the `CreateTaskPushNotificationConfig` JSON-RPC method. The sender's [`deliverTaskUpdate`](#delivertaskupdateconfigs-task-options---fan-out) helper handles the fan-out. The config-management handlers (`set` / `get` / `list` / `delete`) ship in `@inference-gateway/adk` alongside the sender and are exported from the server barrel.
+> **Clients can register multiple configs per task** via the `CreateTaskPushNotificationConfig` JSON-RPC method. The sender's [`deliverTaskUpdate`](#delivertaskupdate-configs-task-options-fan-out) helper handles the fan-out. The config-management handlers (`set` / `get` / `list` / `delete`) ship in `@inference-gateway/adk` alongside the sender and are exported from the server barrel.
 
 ### When the card disables push notifications (`-32003`)
 

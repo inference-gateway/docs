@@ -760,7 +760,7 @@ MCP tool calls are recorded through OpenTelemetry as part of the gateway's tool 
 - `inference_gateway_tool_calls_total`: tool calls, with `gen_ai_tool_type=mcp` and the namespaced <code v-pre>mcp_&lt;alias&gt;_&lt;tool&gt;</code> name in `gen_ai_tool_name`
 - `gen_ai_execute_tool_duration_seconds`: tool execution duration, whose `_count` splits success from failure on `error_type`
 
-See [Observability](/observability/#metrics) for the full metric and label reference.
+See [Observability](/observability/#exported-metrics) for the full metric and label reference.
 
 ## Examples and Tutorials
 

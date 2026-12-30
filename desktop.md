@@ -342,7 +342,7 @@ clusters:
 
 #### On-demand GPU
 
-**On-demand GPU**, below the clusters, rents a RunPod GPU that serves a GGUF model with llama.cpp - the same kind of compute [`infer compute gpus`](/cli/#infer-compute-gpus) rents from the terminal. Save a RunPod API key, pick a GPU type and a model, and press **Deploy GPU pod**. Once the pod is running, the gateway's [`llamacpp` provider](/supported-providers/#llamacpp-provider) points at it and the model shows up in every model picker as `llamacpp/<owner/repo:quant>`.
+**On-demand GPU**, below the clusters, rents a RunPod GPU that serves a GGUF model with llama.cpp - the same kind of compute [`infer compute gpus`](/cli/#infer-compute-gpus) rents from the terminal. Save a RunPod API key, pick a GPU type and a model, and press **Deploy GPU pod**. Once the pod is running, the gateway's [`llamacpp` provider](/supported-providers/#llama-cpp-provider) points at it and the model shows up in every model picker as `llamacpp/<owner/repo:quant>`.
 
 RunPod bills the pod by the hour until it is terminated. **Terminate GPU pod** stops it, and an idle timeout terminates a pod that has served nothing for a while - but only while the app is open. Deploying and terminating restart the gateway, which cuts a reply that is streaming at that moment.
 
@@ -665,7 +665,7 @@ A window app or a server the agent leaves running on that computer can be inspec
 
 ### Moving a chat
 
-Any chat that already started can change computer - and, from the same bar, its [project](#agent-projects) or its [agent](#switching-a-chats-agent). **Move to workspace** in its composer opens a menu of **this computer** plus the workspaces of the `infer` daemon, asked for when the menu opens: the one the chat runs on carries a check and cannot be picked, and one the daemon cannot reach is listed as `(unreachable)`, disabled, with the daemon's error as its hover. A move happens **between turns** - a turn still running is stopped first, a screen you hold is handed back, and the composer shows the current stage in place of the button until the chat lands.
+Any chat that already started can change computer - and, from the same bar, its [project](#agent-projects) or its [agent](#switching-a-chat-s-agent). **Move to workspace** in its composer opens a menu of **this computer** plus the workspaces of the `infer` daemon, asked for when the menu opens: the one the chat runs on carries a check and cannot be picked, and one the daemon cannot reach is listed as `(unreachable)`, disabled, with the daemon's error as its hover. A move happens **between turns** - a turn still running is stopped first, a screen you hold is handed back, and the composer shows the current stage in place of the button until the chat lands.
 
 **What travels** is the conversation and the project: the project's committed state plus a patch of its uncommitted and untracked changes, so the agent on the workspace continues on what you see here. A project directory that has no commit yet gets a repository and an empty first commit on its first move. Moving the chat back restores the project's files into your local folder again.
 
@@ -767,7 +767,7 @@ Every user bubble carries a **Resend prompt** button next to the copy button. Cl
 - The deletion is **permanent** and there is no confirmation step, the same as the restore in the CLI's chat TUI.
 - The button is **disabled while a run is in progress**.
 - A prompt sent earlier in the same chat is identified by its text, so resending the older of two identical prompts drops the newer one too.
-- A prompt that used an [`@file` reference](#the--file-menu) cannot be resent until the chat is reopened, because the worker stores the expanded text rather than the token. Nothing is deleted in that case.
+- A prompt that used an [`@file` reference](#the-file-menu) cannot be resent until the chat is reopened, because the worker stores the expanded text rather than the token. Nothing is deleted in that case.
 
 The button needs an `infer` release that carries the `rewind_conversation` frame, and a chat on a [workspace](#agent-computers) needs that release in its pod too. Against an older `infer` the request is never answered and the app reports an error. The frames are documented under [conversation rewind](/opentask/#conversation-rewind).
 
