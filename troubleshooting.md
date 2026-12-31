@@ -155,7 +155,7 @@ curl -sS -X POST \
   http://inference-gateway:8080/v1/chat/completions
 ```
 
-The MCP middleware will inspect the header and short-circuit. Auth and telemetry still run. This is a client-side escape hatch only - the gateway never sets the header itself. Its own follow-up calls after a tool result are in-process provider calls that do not re-enter the middleware chain.
+The MCP middleware will inspect the header and short-circuit. Auth and telemetry still run. This is a client-side escape hatch only - the gateway never sets the header itself. The gateway sends its own provider calls, including follow-up calls after a tool result, through an in-process `/proxy/{provider}` request that re-enters the middleware chain. That internal call skips the MCP middleware because it is not a chat completions path, and it gets a guardrails `pre_call` check only when its messages differ from the ones the client's request already passed (see [Guardrails](/configuration/#guardrails)).
 
 To also skip the MCP and telemetry middlewares, use the proxy endpoint instead:
 
@@ -163,7 +163,7 @@ To also skip the MCP and telemetry middlewares, use the proxy endpoint instead:
 ANY /proxy/{provider}/{path}
 ```
 
-`/proxy/...` forwards the request body unchanged and only an allow-list of client headers (see [Forwarded Request Headers](/api-reference/#forwarded-request-headers)), but it is not an unauthenticated back door: the OIDC middleware skips only `/health` and the RFC 9728 protected-resource metadata path, and the guardrails `pre_call` check runs on every path. Only the MCP and telemetry middlewares are limited to chat completions. Use it for debugging only. It is unavailable while `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set - see the next entry.
+`/proxy/...` forwards the request body unchanged and only an allow-list of client headers (see [Forwarded Request Headers](/api-reference/#forwarded-request-headers)), but it is not an unauthenticated back door: the OIDC middleware skips only `/health` and the RFC 9728 protected-resource metadata path, and the guardrails `pre_call` check runs on every path - a client calling `/proxy` directly is always checked. Only the MCP and telemetry middlewares are limited to chat completions. Use it for debugging only. It is unavailable while `ALLOWED_MODELS` or `DISALLOWED_MODELS` is set - see the next entry.
 
 ### Proxy returns 403 "The raw provider proxy is disabled"
 
