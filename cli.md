@@ -6498,8 +6498,10 @@ infer config init --overwrite
 
 ```bash
 $ infer config set agent.reasoning_effort bogus
-agent.reasoning_effort = bogus was not saved: invalid agent.reasoning_effort "bogus": must be one of minimal, low, medium, high, xhigh, max
+agent.reasoning_effort = bogus was not saved: loading config: invalid agent.reasoning_effort "bogus": must be one of none, minimal, low, medium, high, xhigh, max.
 ```
+
+`none` is the level that [switches a thinking model's reasoning off](/api-reference/#switching-reasoning-off). In the CLI, Anthropic models run at `low` instead, because the Messages API effort scale has no `none`.
 
 > System prompts are **not** set via `config set` - they live in `prompts.yaml` (for example `prompts.agent.system_prompt`, and the per-mode `prompts.agent.mode_adjustment_plan` / `mode_adjustment_auto`) and are edited there. The same file holds the **tool descriptions** sent to the model under `prompts.tools.<Tool>.description` - for example `prompts.tools.RequestApproval.description`, which ships with a built-in default explaining when a judge rejection may be escalated. Any key you leave out keeps its built-in text.
 
