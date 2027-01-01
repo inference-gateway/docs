@@ -47,7 +47,7 @@ The `nvidia` provider reaches the Nvidia Nim catalog at `https://integrate.api.n
 
 The Python SDK targets Python 3.12+, uses Pydantic models for validation, and ships with both a `requests` and an `httpx` backend.
 
-- Package: [`inference-gateway`](https://pypi.org/project/inference-gateway/) (latest: `0.28.1`)
+- Package: [`inference-gateway`](https://pypi.org/project/inference-gateway/) (latest: `0.30.0`)
 - Repository: [inference-gateway/python-sdk](https://github.com/inference-gateway/python-sdk)
 - Examples: [python-sdk/examples](https://github.com/inference-gateway/python-sdk/tree/main/examples)
 
@@ -164,7 +164,7 @@ response = client.create_chat_completion(
     presence_penalty=0.0,      # -2..2, default 0
     seed=42,                   # best-effort determinism
     user='user-123',           # end-user identifier
-    reasoning_effort='low',    # minimal | low | medium | high
+    reasoning_effort='low',    # none | minimal | low | medium | high | xhigh | max
 )
 ```
 
@@ -172,25 +172,25 @@ Values are validated against `CreateChatCompletionRequest` before the request go
 
 The full set of optional request fields:
 
-| Parameter               | Python value         | Values                                | Notes                                        |
-| ----------------------- | -------------------- | ------------------------------------- | -------------------------------------------- |
-| `temperature`           | `float`              | `0`-`2` (default `1`)                 | Higher is more random. Tune this or `top_p`  |
-| `top_p`                 | `float`              | `0`-`1` (default `1`)                 | Nucleus sampling mass                        |
-| `n`                     | `int`                | `1`-`128` (default `1`)               | Number of choices to generate                |
-| `stop`                  | `str` or `list[str]` | string or up to 4 strings             | See below                                    |
-| `frequency_penalty`     | `float`              | `-2`-`2` (default `0`)                | Penalize tokens by existing frequency        |
-| `presence_penalty`      | `float`              | `-2`-`2` (default `0`)                | Penalize tokens that already appeared        |
-| `seed`                  | `int`                | any integer                           | Best-effort deterministic sampling           |
-| `logprobs`              | `bool`               | default `False`                       | Return log probabilities of output tokens    |
-| `top_logprobs`          | `int`                | `0`-`20`                              | Requires `logprobs=True`                     |
-| `logit_bias`            | `dict[str, int]`     | bias `-100`-`100`                     | Maps token ID to a sampling bias             |
-| `response_format`       | `dict`               | text / json_object / json_schema      | See below                                    |
-| `tool_choice`           | `str` or `dict`      | `none` / `auto` / `required` / named  | See below                                    |
-| `parallel_tool_calls`   | `bool`               | default `True`                        | Allow parallel function calls during tools   |
-| `reasoning_effort`      | `str`                | `minimal` / `low` / `medium` / `high` | Reasoning models only                        |
-| `user`                  | `str`                | any string                            | End-user identifier for abuse monitoring     |
-| `max_completion_tokens` | `int`                | any integer                           | Upper bound incl. reasoning tokens           |
-| `max_tokens`            | `int`                | any integer                           | **Deprecated** - use `max_completion_tokens` |
+| Parameter               | Python value         | Values                                                           | Notes                                        |
+| ----------------------- | -------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
+| `temperature`           | `float`              | `0`-`2` (default `1`)                                            | Higher is more random. Tune this or `top_p`  |
+| `top_p`                 | `float`              | `0`-`1` (default `1`)                                            | Nucleus sampling mass                        |
+| `n`                     | `int`                | `1`-`128` (default `1`)                                          | Number of choices to generate                |
+| `stop`                  | `str` or `list[str]` | string or up to 4 strings                                        | See below                                    |
+| `frequency_penalty`     | `float`              | `-2`-`2` (default `0`)                                           | Penalize tokens by existing frequency        |
+| `presence_penalty`      | `float`              | `-2`-`2` (default `0`)                                           | Penalize tokens that already appeared        |
+| `seed`                  | `int`                | any integer                                                      | Best-effort deterministic sampling           |
+| `logprobs`              | `bool`               | default `False`                                                  | Return log probabilities of output tokens    |
+| `top_logprobs`          | `int`                | `0`-`20`                                                         | Requires `logprobs=True`                     |
+| `logit_bias`            | `dict[str, int]`     | bias `-100`-`100`                                                | Maps token ID to a sampling bias             |
+| `response_format`       | `dict`               | text / json_object / json_schema                                 | See below                                    |
+| `tool_choice`           | `str` or `dict`      | `none` / `auto` / `required` / named                             | See below                                    |
+| `parallel_tool_calls`   | `bool`               | default `True`                                                   | Allow parallel function calls during tools   |
+| `reasoning_effort`      | `str`                | `none` / `minimal` / `low` / `medium` / `high` / `xhigh` / `max` | Reasoning models only, `none` turns it off   |
+| `user`                  | `str`                | any string                                                       | End-user identifier for abuse monitoring     |
+| `max_completion_tokens` | `int`                | any integer                                                      | Upper bound incl. reasoning tokens           |
+| `max_tokens`            | `int`                | any integer                                                      | **Deprecated** - use `max_completion_tokens` |
 
 #### Stop sequences
 
@@ -662,7 +662,7 @@ with InferenceGatewayClient(
 
 The TypeScript SDK targets Node 24.15+ and runs in any environment with `fetch` and Web Streams (Node, Deno, Bun, modern browsers, edge runtimes).
 
-- Package: [`@inference-gateway/sdk`](https://www.npmjs.com/package/@inference-gateway/sdk) (latest: `0.33.1`)
+- Package: [`@inference-gateway/sdk`](https://www.npmjs.com/package/@inference-gateway/sdk) (latest: `0.35.0`)
 - Repository: [inference-gateway/typescript-sdk](https://github.com/inference-gateway/typescript-sdk)
 - Examples: [typescript-sdk/examples](https://github.com/inference-gateway/typescript-sdk/tree/main/examples) - every example pins `^0.30.0`. The `list` example discovers MCP tools through `mcpJsonRpc` (`tools/list`) and needs the gateway started with `MCP_ENABLED=true` and `MCP_EXPOSE=true`.
 
@@ -783,31 +783,31 @@ const response = await client.createChatCompletion({
   presence_penalty: 0.0, // -2..2, default 0
   seed: 42, // best-effort determinism
   user: 'user-123', // end-user identifier
-  reasoning_effort: 'low', // minimal | low | medium | high
+  reasoning_effort: 'low', // none | minimal | low | medium | high | xhigh | max
 });
 ```
 
 The same fields work on `streamChatCompletion`. The full set of optional request fields:
 
-| Parameter               | TypeScript type          | Values                                | Notes                                        |
-| ----------------------- | ------------------------ | ------------------------------------- | -------------------------------------------- |
-| `temperature`           | `number`                 | `0`-`2` (default `1`)                 | Higher is more random. Tune this or `top_p`  |
-| `top_p`                 | `number`                 | `0`-`1` (default `1`)                 | Nucleus sampling mass                        |
-| `n`                     | `number`                 | `1`-`128` (default `1`)               | Number of choices to generate                |
-| `stop`                  | `string \| string[]`     | string or up to 4 strings             | See below                                    |
-| `frequency_penalty`     | `number`                 | `-2`-`2` (default `0`)                | Penalize tokens by existing frequency        |
-| `presence_penalty`      | `number`                 | `-2`-`2` (default `0`)                | Penalize tokens that already appeared        |
-| `seed`                  | `number`                 | any integer                           | Best-effort deterministic sampling           |
-| `logprobs`              | `boolean`                | default `false`                       | Return log probabilities of output tokens    |
-| `top_logprobs`          | `number`                 | `0`-`20`                              | Requires `logprobs: true`                    |
-| `logit_bias`            | `Record<string, number>` | bias `-100`-`100`                     | Maps token ID to a sampling bias             |
-| `response_format`       | `object`                 | text / json_object / json_schema      | See below                                    |
-| `tool_choice`           | `string \| object`       | `none` / `auto` / `required` / named  | See below                                    |
-| `parallel_tool_calls`   | `boolean`                | default `true`                        | Allow parallel function calls during tools   |
-| `reasoning_effort`      | `string`                 | `minimal` / `low` / `medium` / `high` | Reasoning models only                        |
-| `user`                  | `string`                 | any string                            | End-user identifier for abuse monitoring     |
-| `max_completion_tokens` | `number`                 | any integer                           | Upper bound incl. reasoning tokens           |
-| `max_tokens`            | `number`                 | any integer                           | **Deprecated** - use `max_completion_tokens` |
+| Parameter               | TypeScript type          | Values                                                           | Notes                                        |
+| ----------------------- | ------------------------ | ---------------------------------------------------------------- | -------------------------------------------- |
+| `temperature`           | `number`                 | `0`-`2` (default `1`)                                            | Higher is more random. Tune this or `top_p`  |
+| `top_p`                 | `number`                 | `0`-`1` (default `1`)                                            | Nucleus sampling mass                        |
+| `n`                     | `number`                 | `1`-`128` (default `1`)                                          | Number of choices to generate                |
+| `stop`                  | `string \| string[]`     | string or up to 4 strings                                        | See below                                    |
+| `frequency_penalty`     | `number`                 | `-2`-`2` (default `0`)                                           | Penalize tokens by existing frequency        |
+| `presence_penalty`      | `number`                 | `-2`-`2` (default `0`)                                           | Penalize tokens that already appeared        |
+| `seed`                  | `number`                 | any integer                                                      | Best-effort deterministic sampling           |
+| `logprobs`              | `boolean`                | default `false`                                                  | Return log probabilities of output tokens    |
+| `top_logprobs`          | `number`                 | `0`-`20`                                                         | Requires `logprobs: true`                    |
+| `logit_bias`            | `Record<string, number>` | bias `-100`-`100`                                                | Maps token ID to a sampling bias             |
+| `response_format`       | `object`                 | text / json_object / json_schema                                 | See below                                    |
+| `tool_choice`           | `string \| object`       | `none` / `auto` / `required` / named                             | See below                                    |
+| `parallel_tool_calls`   | `boolean`                | default `true`                                                   | Allow parallel function calls during tools   |
+| `reasoning_effort`      | `string`                 | `none` / `minimal` / `low` / `medium` / `high` / `xhigh` / `max` | Reasoning models only, `none` turns it off   |
+| `user`                  | `string`                 | any string                                                       | End-user identifier for abuse monitoring     |
+| `max_completion_tokens` | `number`                 | any integer                                                      | Upper bound incl. reasoning tokens           |
+| `max_tokens`            | `number`                 | any integer                                                      | **Deprecated** - use `max_completion_tokens` |
 
 #### Stop sequences
 
@@ -1252,7 +1252,7 @@ const traced = client.withOptions({
 
 The Go SDK ships an idiomatic context-aware client with built-in exponential-backoff retries and header chaining.
 
-- Module: [`github.com/inference-gateway/sdk`](https://pkg.go.dev/github.com/inference-gateway/sdk) (latest: `v1.51.0`)
+- Module: [`github.com/inference-gateway/sdk`](https://pkg.go.dev/github.com/inference-gateway/sdk) (latest: `v1.53.0`)
 - Repository: [inference-gateway/sdk](https://github.com/inference-gateway/sdk)
 - Examples: [sdk/examples](https://github.com/inference-gateway/sdk/tree/main/examples)
 
@@ -1418,25 +1418,25 @@ Three rules govern how `WithOptions` interacts with the generation calls:
 
 The full set of optional fields on `CreateChatCompletionRequest`:
 
-| Field                 | Go type                                       | Values                                                                                          | Notes                                      |
-| --------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `Temperature`         | `*float32`                                    | `0`-`2` (default `1`)                                                                           | Higher is more random. Tune this or `TopP` |
-| `TopP`                | `*float32`                                    | `0`-`1` (default `1`)                                                                           | Nucleus sampling mass                      |
-| `N`                   | `*int`                                        | `1`-`128` (default `1`)                                                                         | Number of choices to generate              |
-| `Stop`                | `*CreateChatCompletionRequest_Stop`           | string or up to 4 strings                                                                       | oneOf union - see below                    |
-| `FrequencyPenalty`    | `*float32`                                    | `-2`-`2` (default `0`)                                                                          | Penalize tokens by existing frequency      |
-| `PresencePenalty`     | `*float32`                                    | `-2`-`2` (default `0`)                                                                          | Penalize tokens that already appeared      |
-| `Seed`                | `*int`                                        | any integer                                                                                     | Best-effort deterministic sampling         |
-| `Logprobs`            | `*bool`                                       | default `false`                                                                                 | Return log probabilities of output tokens  |
-| `TopLogprobs`         | `*int`                                        | `0`-`20`                                                                                        | Requires `Logprobs: ptr(true)`             |
-| `LogitBias`           | `*map[string]int`                             | bias `-100`-`100`                                                                               | Maps token ID to a sampling bias           |
-| `ResponseFormat`      | `*CreateChatCompletionRequest_ResponseFormat` | text / json_object / json_schema                                                                | oneOf union - see below                    |
-| `ToolChoice`          | `*ChatCompletionToolChoiceOption`             | `none` / `auto` / `required` / named                                                            | oneOf union - see below                    |
-| `ParallelToolCalls`   | `*bool`                                       | default `true`                                                                                  | Allow parallel function calls during tools |
-| `ReasoningEffort`     | `*CreateChatCompletionRequestReasoningEffort` | `sdk.CreateChatCompletionRequestReasoningEffortLow` (also `...Minimal`, `...Medium`, `...High`) | Reasoning models only                      |
-| `User`                | `*string`                                     | any string                                                                                      | End-user identifier for abuse monitoring   |
-| `MaxCompletionTokens` | `*int`                                        | any integer                                                                                     | Upper bound incl. reasoning tokens         |
-| `MaxTokens`           | `*int`                                        | any integer                                                                                     | **Deprecated** - use `MaxCompletionTokens` |
+| Field                 | Go type                                       | Values                                                                                                                           | Notes                                      |
+| --------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `Temperature`         | `*float32`                                    | `0`-`2` (default `1`)                                                                                                            | Higher is more random. Tune this or `TopP` |
+| `TopP`                | `*float32`                                    | `0`-`1` (default `1`)                                                                                                            | Nucleus sampling mass                      |
+| `N`                   | `*int`                                        | `1`-`128` (default `1`)                                                                                                          | Number of choices to generate              |
+| `Stop`                | `*CreateChatCompletionRequest_Stop`           | string or up to 4 strings                                                                                                        | oneOf union - see below                    |
+| `FrequencyPenalty`    | `*float32`                                    | `-2`-`2` (default `0`)                                                                                                           | Penalize tokens by existing frequency      |
+| `PresencePenalty`     | `*float32`                                    | `-2`-`2` (default `0`)                                                                                                           | Penalize tokens that already appeared      |
+| `Seed`                | `*int`                                        | any integer                                                                                                                      | Best-effort deterministic sampling         |
+| `Logprobs`            | `*bool`                                       | default `false`                                                                                                                  | Return log probabilities of output tokens  |
+| `TopLogprobs`         | `*int`                                        | `0`-`20`                                                                                                                         | Requires `Logprobs: ptr(true)`             |
+| `LogitBias`           | `*map[string]int`                             | bias `-100`-`100`                                                                                                                | Maps token ID to a sampling bias           |
+| `ResponseFormat`      | `*CreateChatCompletionRequest_ResponseFormat` | text / json_object / json_schema                                                                                                 | oneOf union - see below                    |
+| `ToolChoice`          | `*ChatCompletionToolChoiceOption`             | `none` / `auto` / `required` / named                                                                                             | oneOf union - see below                    |
+| `ParallelToolCalls`   | `*bool`                                       | default `true`                                                                                                                   | Allow parallel function calls during tools |
+| `ReasoningEffort`     | `*CreateChatCompletionRequestReasoningEffort` | `sdk.CreateChatCompletionRequestReasoningEffortLow` (also `...None`, `...Minimal`, `...Medium`, `...High`, `...Xhigh`, `...Max`) | Reasoning models only, `none` turns it off |
+| `User`                | `*string`                                     | any string                                                                                                                       | End-user identifier for abuse monitoring   |
+| `MaxCompletionTokens` | `*int`                                        | any integer                                                                                                                      | Upper bound incl. reasoning tokens         |
+| `MaxTokens`           | `*int`                                        | any integer                                                                                                                      | **Deprecated** - use `MaxCompletionTokens` |
 
 #### Log probabilities and logit bias
 
@@ -2028,7 +2028,7 @@ if err != nil {
 
 The Rust SDK is async-only (Tokio) and exposes the gateway over a typed `InferenceGatewayAPI` trait for easy mocking in tests.
 
-- Crate: [`inference-gateway-sdk`](https://crates.io/crates/inference-gateway-sdk) (latest: `0.37.1`)
+- Crate: [`inference-gateway-sdk`](https://crates.io/crates/inference-gateway-sdk) (latest: `0.39.0`)
 - Repository: [inference-gateway/rust-sdk](https://github.com/inference-gateway/rust-sdk)
 - Examples: [rust-sdk/examples](https://github.com/inference-gateway/rust-sdk/tree/main/examples)
 
@@ -2244,25 +2244,25 @@ Seven fields carry a schema `default:` and are generated as non-`Option`, so the
 
 The full set of request fields on `CreateChatCompletionRequest`:
 
-| Field                   | Rust type                                            | Values                                | Notes                                        |
-| ----------------------- | ---------------------------------------------------- | ------------------------------------- | -------------------------------------------- |
-| `temperature`           | `f64`                                                | `0`-`2` (default `1`)                 | Always sent. Tune this or `top_p`            |
-| `top_p`                 | `f64`                                                | `0`-`1` (default `1`)                 | Always sent. Nucleus sampling mass           |
-| `n`                     | `NonZeroU64`                                         | `1`-`128` (default `1`)               | Always sent. Number of choices to generate   |
-| `stop`                  | `Option<CreateChatCompletionRequestStop>`            | string or up to 4 strings             | Untagged union - see below                   |
-| `frequency_penalty`     | `f64`                                                | `-2`-`2` (default `0`)                | Always sent. Penalize by existing frequency  |
-| `presence_penalty`      | `f64`                                                | `-2`-`2` (default `0`)                | Always sent. Penalize already-present tokens |
-| `seed`                  | `Option<i64>`                                        | any integer                           | Best-effort deterministic sampling           |
-| `logprobs`              | `bool`                                               | default `false`                       | Always sent. Return token log probabilities  |
-| `top_logprobs`          | `Option<i64>`                                        | `0`-`20`                              | Requires `logprobs = true`                   |
-| `logit_bias`            | `HashMap<String, i64>`                               | bias `-100`-`100`                     | Maps token ID to bias. Omitted when empty    |
-| `response_format`       | `Option<CreateChatCompletionRequestResponseFormat>`  | text / json_object / json_schema      | Untagged union - see below                   |
-| `tool_choice`           | `Option<ChatCompletionToolChoiceOption>`             | `none` / `auto` / `required` / named  | Untagged union - see below                   |
-| `parallel_tool_calls`   | `bool`                                               | default `true`                        | Always sent. Allow parallel tool calls       |
-| `reasoning_effort`      | `Option<CreateChatCompletionRequestReasoningEffort>` | `minimal` / `low` / `medium` / `high` | Reasoning models only                        |
-| `user`                  | `Option<String>`                                     | any string                            | End-user identifier for abuse monitoring     |
-| `max_completion_tokens` | `Option<i64>`                                        | any integer                           | Upper bound incl. reasoning tokens           |
-| `max_tokens`            | `Option<i64>`                                        | any integer                           | **Deprecated** - use `max_completion_tokens` |
+| Field                   | Rust type                                            | Values                                                           | Notes                                        |
+| ----------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
+| `temperature`           | `f64`                                                | `0`-`2` (default `1`)                                            | Always sent. Tune this or `top_p`            |
+| `top_p`                 | `f64`                                                | `0`-`1` (default `1`)                                            | Always sent. Nucleus sampling mass           |
+| `n`                     | `NonZeroU64`                                         | `1`-`128` (default `1`)                                          | Always sent. Number of choices to generate   |
+| `stop`                  | `Option<CreateChatCompletionRequestStop>`            | string or up to 4 strings                                        | Untagged union - see below                   |
+| `frequency_penalty`     | `f64`                                                | `-2`-`2` (default `0`)                                           | Always sent. Penalize by existing frequency  |
+| `presence_penalty`      | `f64`                                                | `-2`-`2` (default `0`)                                           | Always sent. Penalize already-present tokens |
+| `seed`                  | `Option<i64>`                                        | any integer                                                      | Best-effort deterministic sampling           |
+| `logprobs`              | `bool`                                               | default `false`                                                  | Always sent. Return token log probabilities  |
+| `top_logprobs`          | `Option<i64>`                                        | `0`-`20`                                                         | Requires `logprobs = true`                   |
+| `logit_bias`            | `HashMap<String, i64>`                               | bias `-100`-`100`                                                | Maps token ID to bias. Omitted when empty    |
+| `response_format`       | `Option<CreateChatCompletionRequestResponseFormat>`  | text / json_object / json_schema                                 | Untagged union - see below                   |
+| `tool_choice`           | `Option<ChatCompletionToolChoiceOption>`             | `none` / `auto` / `required` / named                             | Untagged union - see below                   |
+| `parallel_tool_calls`   | `bool`                                               | default `true`                                                   | Always sent. Allow parallel tool calls       |
+| `reasoning_effort`      | `Option<CreateChatCompletionRequestReasoningEffort>` | `none` / `minimal` / `low` / `medium` / `high` / `xhigh` / `max` | Reasoning models only, `none` turns it off   |
+| `user`                  | `Option<String>`                                     | any string                                                       | End-user identifier for abuse monitoring     |
+| `max_completion_tokens` | `Option<i64>`                                        | any integer                                                      | Upper bound incl. reasoning tokens           |
+| `max_tokens`            | `Option<i64>`                                        | any integer                                                      | **Deprecated** - use `max_completion_tokens` |
 
 #### Log probabilities and logit bias
 
