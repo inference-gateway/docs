@@ -2119,7 +2119,7 @@ curl -X POST http://localhost:8080/v1/chat/completions \
 
 ### Reasoning Effort
 
-For reasoning-capable models, `reasoning_effort` trades reasoning depth for latency and token cost. Supported values are `minimal`, `low`, `medium`, and `high`. Lower effort yields faster responses with fewer reasoning tokens. Pair it with `reasoning_format` (`raw` or `parsed`) to control how the reasoning is returned.
+For reasoning-capable models, `reasoning_effort` trades reasoning depth for latency and token cost. Supported values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`. Lower effort yields faster responses with fewer reasoning tokens. Each model supports a subset of the values, and a model that does not have the requested one answers its provider's error, which the gateway relays. Pair it with `reasoning_format` (`raw` or `parsed`) to control how the reasoning is returned.
 
 ```bash
 curl -X POST http://localhost:8080/v1/chat/completions \
@@ -2131,6 +2131,29 @@ curl -X POST http://localhost:8080/v1/chat/completions \
     "reasoning_format": "parsed"
   }'
 ```
+
+#### Switching Reasoning Off
+
+`"reasoning_effort": "none"` switches a model's reasoning off. A thinking model then answers a short question in a few tokens instead of reasoning for hundreds first.
+
+```bash
+curl -X POST http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "llamacpp/qwen3",
+    "messages": [{ "role": "user", "content": "What is 17 + 25? Answer with the number only." }],
+    "reasoning_effort": "none"
+  }'
+```
+
+The gateway delivers the switch in the form each provider understands:
+
+- Providers that read `reasoning_effort` receive it unchanged, for example llama.cpp (builds from 2026-07-24 on), Ollama and OpenAI.
+- Anthropic, Moonshot and MiniMax do not read `reasoning_effort` on their chat endpoint, so the gateway sends their own `"thinking": { "type": "disabled" }` instead.
+
+A model that cannot stop reasoning answers its provider's error.
+
+Fields outside the request schema are not forwarded by `/v1/chat/completions`. An engine-specific field such as llama.cpp's `chat_template_kwargs` is dropped without an error, so use `reasoning_effort` for this, or send engine-specific fields through the [proxy endpoint](#proxy-requests).
 
 ### Vision/Multimodal Support
 
@@ -2294,7 +2317,7 @@ The body sent to `POST /v1/chat/completions`. Only `model` and `messages` are re
 | `parallel_tool_calls`   | `boolean`                        |          | Enable parallel function calling during tool use (default `true`)                                                                                                                                                        |
 | `stream`                | `boolean`                        |          | Enable SSE streaming (default: `false`)                                                                                                                                                                                  |
 | `stream_options`        | `ChatCompletionStreamOptions`    |          | Streaming behaviour options                                                                                                                                                                                              |
-| `reasoning_effort`      | `string`                         |          | Constrains reasoning effort: `"minimal"`, `"low"`, `"medium"`, or `"high"`                                                                                                                                               |
+| `reasoning_effort`      | `string`                         |          | Constrains reasoning effort: `"none"` ([off](#switching-reasoning-off)), `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`, or `"max"`                                                                               |
 | `reasoning_format`      | `string`                         |          | Reasoning output format: `"raw"` or `"parsed"`                                                                                                                                                                           |
 | `user`                  | `string`                         |          | Unique end-user identifier to help monitor and detect abuse                                                                                                                                                              |
 
