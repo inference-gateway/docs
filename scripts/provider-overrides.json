@@ -122,6 +122,18 @@
       "keyLabel": "GreenPT",
       "adkExampleModel": "deepseek-v4.1-flash-1214"
     },
+    "martllm": {
+      "displayName": "MartLLM",
+      "urlLabel": "MartLLM",
+      "keyLabel": "MartLLM",
+      "adkExampleModel": "<your-model-id>"
+    },
+    "nexroute": {
+      "displayName": "NexRoute",
+      "urlLabel": "NexRoute",
+      "keyLabel": "NexRoute",
+      "adkExampleModel": "<your-model-id>"
+    },
     "elevenlabs": {
       "displayName": "ElevenLabs",
       "urlLabel": "ElevenLabs",

@@ -1300,6 +1300,8 @@ The full event-type matrix exposed on `AGENT_EVENT_TYPE` is documented in [Cloud
 | Z-AI         | `zai`                       | `glm-5.2`                                  | `ZAI_API_KEY`                                      |
 | WebWright    | `webwright`                 | `<your-model-id>`                          | `WEBWRIGHT_API_KEY`                                |
 | GreenPT      | `greenpt`                   | `deepseek-v4.1-flash-1214`                 | `GREENPT_API_KEY`                                  |
+| MartLLM      | `martllm`                   | `<your-model-id>`                          | `MARTLLM_API_KEY`                                  |
+| NexRoute     | `nexroute`                  | `<your-model-id>`                          | `NEXROUTE_API_KEY`                                 |
 
 <!-- GENERATED:adk-provider-table END (do not edit - run: task generate) -->
 

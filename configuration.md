@@ -162,6 +162,16 @@ const greenptSettings = [
   { variable: 'GREENPT_API_KEY', description: 'GreenPT API Key', defaultValue: '""' },
 ];
 
+const martllmSettings = [
+  { variable: 'MARTLLM_API_URL', description: 'MartLLM API URL', defaultValue: 'https://api.martllm.com/v1' },
+  { variable: 'MARTLLM_API_KEY', description: 'MartLLM API Key', defaultValue: '""' },
+];
+
+const nexrouteSettings = [
+  { variable: 'NEXROUTE_API_URL', description: 'NexRoute API URL', defaultValue: 'https://nexroute.run/v1' },
+  { variable: 'NEXROUTE_API_KEY', description: 'NexRoute API Key', defaultValue: '""' },
+];
+
 const elevenlabsSettings = [
   { variable: 'ELEVENLABS_API_URL', description: 'ElevenLabs API URL', defaultValue: 'https://api.elevenlabs.io/v1' },
   { variable: 'ELEVENLABS_API_KEY', description: 'ElevenLabs API Key', defaultValue: '""' },
@@ -335,6 +345,8 @@ A policy runs at four points in the request lifecycle and sees which one it is i
 
 Every phase also carries `input.request.model` (the requested model, empty on the tool phases) and `input.identity` - the verified OIDC claims when [authentication](/authentication/) is enabled - so the same identity checks apply to tool arguments and tool outputs.
 
+One chat prompt gets one `pre_call` check. The gateway forwards a `/v1/chat/completions` request to the provider through an internal, in-process `/proxy/<provider>` call that runs the same middleware chain. That internal call is checked again only when its messages differ from the ones the client's request already passed - for example an MCP agent-loop follow-up that carries tool results, or a request where the gateway injected a system prompt. A client that calls `/proxy` directly is always checked. A policy that matches on `input.path` starting with `/proxy/` therefore does not see the internal call for an unchanged prompt - the client's request, with its own path and `input.request.model`, was already evaluated.
+
 The tool phases cover both surfaces that run MCP tools: the agent loop behind `/v1/chat/completions` and a `tools/call` on [`POST /mcp`](/mcp/#gateway-as-an-mcp-server), so one policy applies to both. On `/mcp`, a block at any phase answers HTTP `403` with a JSON-RPC error envelope carrying code `-32001`.
 
 ```rego
@@ -486,6 +498,14 @@ ElevenLabs and Mirelo are the exceptions to "LLM provider": neither has a chat-c
 #### GreenPT
 
 <ConfigTable :rows="greenptSettings" />
+
+#### MartLLM
+
+<ConfigTable :rows="martllmSettings" />
+
+#### NexRoute
+
+<ConfigTable :rows="nexrouteSettings" />
 
 #### ElevenLabs
 

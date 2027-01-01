@@ -30,6 +30,8 @@ Inference Gateway provides a unified interface to interact with multiple LLM pro
 | Z-AI         | Bearer Token     | `https://api.z.ai/api/coding/paas/v4`                           | No             |
 | WebWright    | Bearer Token     | `https://webwright.ai/v1`                                       | No             |
 | GreenPT      | Bearer Token     | `https://api.greenpt.ai/v1`                                     | No             |
+| MartLLM      | Bearer Token     | `https://api.martllm.com/v1`                                    | No             |
+| NexRoute     | Bearer Token     | `https://nexroute.run/v1`                                       | No             |
 | ElevenLabs   | X-Header         | `https://api.elevenlabs.io/v1`                                  | No             |
 | Mirelo       | Bearer Token     | `https://api.mirelo.ai/v3`                                      | No             |
 
@@ -95,7 +97,7 @@ Each provider requires specific configuration through environment variables:
 
 <!-- GENERATED:provider-uppercase START (do not edit - run: task generate) -->
 
-Replace "PROVIDER" with the provider name (uppercase): OPENAI, DEEPSEEK, ANTHROPIC, COHERE, GROQ, CLOUDFLARE, OLLAMA_CLOUD, OLLAMA, LLAMACPP, GOOGLE, MISTRAL, MINIMAX, MOONSHOT, NVIDIA, ZAI, WEBWRIGHT, GREENPT, ELEVENLABS, MIRELO.
+Replace "PROVIDER" with the provider name (uppercase): OPENAI, DEEPSEEK, ANTHROPIC, COHERE, GROQ, CLOUDFLARE, OLLAMA_CLOUD, OLLAMA, LLAMACPP, GOOGLE, MISTRAL, MINIMAX, MOONSHOT, NVIDIA, ZAI, WEBWRIGHT, GREENPT, MARTLLM, NEXROUTE, ELEVENLABS, MIRELO.
 
 <!-- GENERATED:provider-uppercase END (do not edit - run: task generate) -->
 
