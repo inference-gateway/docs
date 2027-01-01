@@ -162,6 +162,16 @@ const greenptSettings = [
   { variable: 'GREENPT_API_KEY', description: 'GreenPT API Key', defaultValue: '""' },
 ];
 
+const martllmSettings = [
+  { variable: 'MARTLLM_API_URL', description: 'MartLLM API URL', defaultValue: 'https://api.martllm.com/v1' },
+  { variable: 'MARTLLM_API_KEY', description: 'MartLLM API Key', defaultValue: '""' },
+];
+
+const nexrouteSettings = [
+  { variable: 'NEXROUTE_API_URL', description: 'NexRoute API URL', defaultValue: 'https://nexroute.run/v1' },
+  { variable: 'NEXROUTE_API_KEY', description: 'NexRoute API Key', defaultValue: '""' },
+];
+
 const elevenlabsSettings = [
   { variable: 'ELEVENLABS_API_URL', description: 'ElevenLabs API URL', defaultValue: 'https://api.elevenlabs.io/v1' },
   { variable: 'ELEVENLABS_API_KEY', description: 'ElevenLabs API Key', defaultValue: '""' },
@@ -488,6 +498,14 @@ ElevenLabs and Mirelo are the exceptions to "LLM provider": neither has a chat-c
 #### GreenPT
 
 <ConfigTable :rows="greenptSettings" />
+
+#### MartLLM
+
+<ConfigTable :rows="martllmSettings" />
+
+#### NexRoute
+
+<ConfigTable :rows="nexrouteSettings" />
 
 #### ElevenLabs
 

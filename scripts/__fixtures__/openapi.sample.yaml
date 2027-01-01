@@ -27,6 +27,8 @@ components:
         - zai
         - webwright
         - greenpt
+        - martllm
+        - nexroute
         - elevenlabs
         - mirelo
       x-provider-configs:
@@ -196,6 +198,26 @@ components:
               path: /chat/completions
         greenpt:
           url: https://api.greenpt.ai/v1
+          auth_type: bearer
+          endpoints:
+            models:
+              method: GET
+              path: /models
+            chat:
+              method: POST
+              path: /chat/completions
+        martllm:
+          url: https://api.martllm.com/v1
+          auth_type: bearer
+          endpoints:
+            models:
+              method: GET
+              path: /models
+            chat:
+              method: POST
+              path: /chat/completions
+        nexroute:
+          url: https://nexroute.run/v1
           auth_type: bearer
           endpoints:
             models:
