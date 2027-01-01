@@ -118,6 +118,25 @@ Guidance:
 - Keep it **under 60** when `github-token` comes from `create-github-app-token`. That token lives one hour, and the salvage and report steps need it to push the branch and post the comment.
 - Empty (the default) leaves today's behaviour unchanged. Requires CLI >= v0.232.0.
 
+### Reasoning effort
+
+`effort` sets how hard the model reasons before it answers. It sets the CLI's [`agent.reasoning_effort`](/cli/#configuration) through `INFER_AGENT_REASONING_EFFORT`:
+
+```yaml
+- uses: inference-gateway/infer-action@main
+  with:
+    github-token: ${{ secrets.GITHUB_TOKEN }}
+    model: ollama_cloud/glm-5.3-flash
+    ollama-cloud-api-key: ${{ secrets.OLLAMA_CLOUD_API_KEY }}
+    effort: low
+```
+
+- Accepted values: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. Each model takes a subset of them.
+- Empty (the default) leaves the provider default in place.
+- An unknown value fails the run when the CLI loads its config, and the error lists the valid levels.
+- `effort: none` requires CLI >= v0.277.0.
+- On Ollama models, `xhigh` and `max` need a CLI release newer than v0.277.0. Earlier CLIs send `high` instead.
+
 ### System prompt override
 
 The action bundles a default system prompt for each context kind (issue, PR, fork PR, direct). You can override it with one of four inputs:
@@ -203,6 +222,7 @@ The table below covers the most commonly used inputs. The complete, always-curre
 | `languages`             | No       | `''`                                                                                             | Newline- or space-separated list of languages whose toolchains to install before the agent runs. Supported: `go`, `rust`, `node` (alias `typescript`), `python`. Empty = no language setup steps. See [Language toolchains](#language-toolchains).                                                                                                                                                                                                                                                                                                   |
 | `max-turns`             | No       | `150`                                                                                            | Maximum agent iterations - acts as a runaway-cost guard.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `time-budget-minutes`   | No       | `''`                                                                                             | Wall-clock budget for the agent run, in whole minutes. Sets the CLI's `agent.max_duration_minutes` (`INFER_AGENT_MAX_DURATION_MINUTES`). At 80% of the budget a wrap-up reminder fires on the CLI's `elapsed_minutes` trigger. At 100% the CLI ends the run after the current tool call and exits `3`, so the salvage and report steps still run inside the job. Empty = off. Requires CLI >= v0.232.0. See [Time budget](#time-budget).                                                                                                             |
+| `effort`                | No       | `''`                                                                                             | Reasoning effort for models that expose one: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Each model takes a subset of them. Sets the CLI's `agent.reasoning_effort` (`INFER_AGENT_REASONING_EFFORT`). Empty = provider default. See [Reasoning effort](#reasoning-effort).                                                                                                                                                                                                                                                         |
 | `custom-instructions`   | No       | `''`                                                                                             | Extra instructions appended to the default system prompt (does **not** replace the defaults).                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `system-prompt-issue`   | No       | `''`                                                                                             | Overrides the action's bundled system prompt for issue-driven runs. Substitutes `{{issueNumber}}`. See [System prompt override](#system-prompt-override).                                                                                                                                                                                                                                                                                                                                                                                            |
 | `system-prompt-pr`      | No       | `''`                                                                                             | Overrides the action's bundled system prompt for PR-driven runs (non-fork). Substitutes `{{prNumber}}`, `{{headRef}}`. See [System prompt override](#system-prompt-override).                                                                                                                                                                                                                                                                                                                                                                        |
